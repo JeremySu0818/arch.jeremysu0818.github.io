@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadManifest} from '../src/runtime.js';
-const required=['qemu.mjs','qemu-system-x86_64.wasm','qemu-system-x86_64.worker.js','qemu-system-x86_64.data','arch.raw.gz'];
+const required=['qemu.mjs','qemu-system-x86_64.wasm','qemu-system-x86_64.worker.js','bzImage','initramfs.img','bios-256k.bin','vgabios-stdvga.bin','kvmvapic.bin','linuxboot_dma.bin','efi-virtio.rom','arch.raw.gz'];
 const valid=()=>({schema:1,arch:'x86_64',diskBytes:4*1024**3,files:required.map(name=>({name,bytes:1,sha256:'a'.repeat(64)}))});
 test('manifest rejects wrong architecture, truncated metadata and absent artifacts',async()=>{
  const original=globalThis.fetch;

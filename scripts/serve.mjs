@@ -10,7 +10,7 @@ const server=createServer(async(req,res)=>{
   const file=resolve(root,'.'+path);
   if(!file.startsWith(root+sep)){res.writeHead(403).end();return;}
   const info=await stat(file);if(!info.isFile())throw new Error('Not a file');
-  res.writeHead(200,{'Content-Type':mime[extname(file)]||'application/octet-stream','Content-Length':info.size,'Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp','Cross-Origin-Resource-Policy':'same-origin','Cache-Control':'no-cache'});
+  res.writeHead(200,{'Content-Type':mime[extname(file)]||'application/octet-stream','Content-Length':info.size,...(process.env.PAGES_MODE==='1'?{}:{'Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp','Cross-Origin-Resource-Policy':'same-origin'}),'Cache-Control':'no-cache'});
   if(req.method==='HEAD')res.end();else createReadStream(file).pipe(res);
  }catch{res.writeHead(404,{'Content-Type':'text/plain'}).end('Not found');}
 });

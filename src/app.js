@@ -64,7 +64,7 @@ $('proxy').value=localStorage.getItem('arch-proxy')||'';
 $('memory').value=localStorage.getItem('arch-memory')||'1024';
 action('boot',async()=>{
   const d=selected(), proxy=$('proxy').value.trim();
-  if(proxy){const u=new URL(proxy); if(u.protocol!=='wss:' && !(location.hostname==='localhost' && u.protocol==='ws:'))throw new Error('請使用安全的 wss:// 網路代理。'); if(u.username||u.password)throw new Error('代理網址不可包含使用者密碼。');}
+  if(proxy){const u=new URL(proxy); if(u.protocol!=='wss:' && !(['localhost','127.0.0.1','[::1]'].includes(location.hostname) && u.protocol==='ws:'))throw new Error('請使用安全的 wss:// 網路代理。'); if(u.username||u.password)throw new Error('代理網址不可包含使用者密碼。');}
   localStorage.setItem('arch-proxy',proxy); localStorage.setItem('arch-memory',$('memory').value);
   await cacheRuntime(manifest,status);
   // Keep the cross-tab lock held until QEMU actually exits, not just until its factory resolves.
@@ -78,7 +78,9 @@ action('boot',async()=>{
       const {default:init}=await import(/* @vite-ignore */new URL('./runtime/qemu.mjs',location.href).href);
       const args=['-nographic','-m',`${$('memory').value}M`,'-accel','tcg,tb-size=128,thread=single','-smp','1','-cpu','max','-L','/pack','-drive',`if=virtio,format=raw,file=opfs:${d.file},cache=writeback`,'-kernel','/pack/bzImage','-initrd','/pack/initramfs.img','-append',`console=ttyS0,115200n8 root=/dev/vda rw rootwait random.trust_cpu=on`];
       if(proxy)args.push('-netdev','socket,id=net0,connect=localhost:8888','-device','virtio-net-pci,netdev=net0,mac=02:00:00:00:00:01'); else args.push('-nic','none');
-      const config={arguments:args,pty:slave,mainScriptUrlOrBlob:new URL('./runtime/qemu.mjs',location.href).href,locateFile:path=>new URL(`./runtime/${path}`,location.href).href,print:line=>term.writeln(line),printErr:line=>term.writeln(line),onExit:code=>end(code),onAbort:reason=>{end('abort'); fail(new Error(`引擎中止：${reason}。重新載入頁面後可檢查磁碟。`));},onRuntimeInitialized(){
+      const packNames=['bzImage','initramfs.img','bios-256k.bin','vgabios-stdvga.bin','kvmvapic.bin','linuxboot_dma.bin','efi-virtio.rom'];
+      const pack=await Promise.all(packNames.map(async name=>{const res=await fetch(new URL(`./runtime/${name}`,location.href));if(!res.ok)throw new Error(`開機資產載入失敗：${name}`);return [name,new Uint8Array(await res.arrayBuffer())];}));
+      const config={preRun:[mod=>{mod.FS.mkdir('/pack');for(const [name,data]of pack)mod.FS.writeFile(`/pack/${name}`,data,{canOwn:true});}],arguments:args,pty:slave,mainScriptUrlOrBlob:new URL('./runtime/qemu.mjs',location.href).href,locateFile:path=>new URL(`./runtime/${path}`,location.href).href,print:line=>term.writeln(line),printErr:line=>term.writeln(line),onExit:code=>end(code),onAbort:reason=>{end('abort'); fail(new Error(`引擎中止：${reason}。重新載入頁面後可檢查磁碟。`));},onRuntimeInitialized(){
         const old=config.TTY.stream_ops.poll;
         config.TTY.stream_ops.poll=function(stream,timeout){if(!slave.readable)return(slave.writable?4:0);return old.call(this,stream,timeout);};
       }};
@@ -117,7 +119,7 @@ async function start(){
     location.reload();return;
   }
   if(!crossOriginIsolated)throw new Error('跨來源隔離尚未啟用，無法配置 SharedArrayBuffer。請關閉同網域舊分頁後重新開啟。');
-  manifest=await loadManifest();await refresh();status('準備就緒。選擇或建立本機磁碟。');
+  await refresh();manifest=await loadManifest();status('準備就緒。選擇或建立本機磁碟。');
   term.writeln('建立或選擇左側磁碟，再啟動 Arch Linux。\r\n使用說明提供 pacman、AUR、備份與離線操作資訊。');
 }
 start().catch(fail).finally(update);

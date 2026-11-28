@@ -31,6 +31,8 @@ jobs:
         run: npm ci
       - name: Check source and test
         run: npm run check && npm test
+      - name: Free space for native image and Wasm toolchain
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
       - name: Restore runtime artifacts

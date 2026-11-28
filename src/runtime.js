@@ -3,7 +3,7 @@ export async function loadManifest() {
   const res = await fetch('./runtime/manifest.json');
   if (!res.ok) throw new Error(`執行環境清單無法載入（HTTP ${res.status}）。`);
   const manifest = await res.json();
-  const required = ['qemu.mjs','qemu-system-x86_64.wasm','qemu-system-x86_64.worker.js','qemu-system-x86_64.data','arch.raw.gz'];
+  const required = ['qemu.mjs','qemu-system-x86_64.wasm','qemu-system-x86_64.worker.js','bzImage','initramfs.img','bios-256k.bin','vgabios-stdvga.bin','kvmvapic.bin','linuxboot_dma.bin','efi-virtio.rom','arch.raw.gz'];
   if (manifest.schema !== 1 || manifest.arch !== 'x86_64' || !Number.isSafeInteger(manifest.diskBytes) || manifest.diskBytes<2048) throw new Error('不支援的執行環境清單。');
   for (const name of required) {
     const entry = manifest.files.find(f=>f.name === name);

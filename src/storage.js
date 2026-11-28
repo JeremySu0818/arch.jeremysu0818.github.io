@@ -24,7 +24,7 @@ export async function validateExt4(file) {
 export async function importDisk(source, {name, expectedHash, expectedBytes, gzip=false, progress=()=>{}}) {
   const dir = await diskDirectory(), id = crypto.randomUUID(), filename = `${id}.raw`;
   const handle = await dir.getFileHandle(filename, {create:true});
-  let writer;
+  let writer, metaWriter;
   try {
     writer = await handle.createWritable();
     const hash = await createSHA256(); hash.init();
@@ -46,11 +46,13 @@ export async function importDisk(source, {name, expectedHash, expectedBytes, gzi
     await writer.close(); writer = null;
     await validateExt4(await handle.getFile());
     const metadata = {id,file:filename,name,created:new Date().toISOString()};
-    const meta = await (await dir.getFileHandle(`${id}.json`,{create:true})).createWritable();
-    await meta.write(JSON.stringify(metadata)); await meta.close();
+    metaWriter = await (await dir.getFileHandle(`${id}.json`,{create:true})).createWritable();
+    await metaWriter.write(JSON.stringify(metadata)); await metaWriter.close(); metaWriter=null;
     return metadata;
   } catch (error) {
     if (writer) await writer.abort().catch(()=>{});
+    if (metaWriter) await metaWriter.abort().catch(()=>{});
+    await dir.removeEntry(`${id}.json`).catch(()=>{});
     await dir.removeEntry(filename).catch(()=>{});
     throw error;
   }

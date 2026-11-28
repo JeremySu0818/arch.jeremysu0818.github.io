@@ -21,11 +21,9 @@ test('real OPFS import, persistence, cross-tab exclusion, resize and deletion',a
   const dir=await(await navigator.storage.getDirectory()).getDirectoryHandle('arch-disks');
   const names=[];for await(const name of dir.keys())names.push(name);return names;
  });expect(stored).toContain(`${id}.raw`);expect(stored).toContain(`${id}.json`);
- // Refresh the list with another valid import to exercise the public UI even without installed runtime assets.
- await page.locator('#file').setInputFiles(image);
- await expect(page.locator('#disk option')).toHaveCount(2);
- const active=await page.locator('#disk').inputValue();
- const second=await context.newPage();await second.goto('/');
+ await expect(page.locator('#disk option')).toHaveCount(1);
+  const active=id;
+  const second=await context.newPage();await second.goto('/');
  await second.evaluate(id=>{void navigator.locks.request(`arch-disk:${id}`,()=>new Promise(resolve=>{window.unlock=resolve;window.held=true;}));},active);
  await second.waitForFunction(()=>window.held);
  page.once('dialog',dialog=>dialog.accept('1'));
