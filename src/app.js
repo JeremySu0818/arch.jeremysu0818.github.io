@@ -76,7 +76,7 @@ action('boot',async()=>{
     const end=code=>{running=false; moduleInstance=null; releaseVM?.(); releaseVM=null; status(`環境已結束（${code}），現在可管理磁碟。`); update();};
     try {
       const {default:init}=await import(/* @vite-ignore */new URL('./runtime/qemu.mjs',location.href).href);
-      const args=['-nographic','-m',`${$('memory').value}M`,'-accel','tcg,tb-size=128,thread=single','-smp','1','-cpu','max','-L','/pack','-drive',`if=virtio,format=raw,file=opfs:${d.file},cache=writeback`,'-kernel','/pack/bzImage','-initrd','/pack/initramfs.img','-append',`console=ttyS0,115200n8 root=/dev/vda rw rootwait random.trust_cpu=on`];
+      const args=['-nographic','-m',`${$('memory').value}M`,'-accel','tcg,tb-size=128,thread=multi','-smp','1','-cpu','max','-L','/pack','-drive',`if=virtio,format=raw,file=opfs:${d.file},cache=writeback`,'-kernel','/pack/bzImage','-initrd','/pack/initramfs.img','-append',`console=ttyS0,115200n8 root=/dev/vda rw rootwait random.trust_cpu=on`];
       if(proxy)args.push('-netdev','socket,id=net0,connect=localhost:8888','-device','virtio-net-pci,netdev=net0,mac=02:00:00:00:00:01'); else args.push('-nic','none');
       const packNames=['bzImage','initramfs.img','bios-256k.bin','vgabios-stdvga.bin','kvmvapic.bin','linuxboot_dma.bin','efi-virtio.rom'];
       const pack=await Promise.all(packNames.map(async name=>{const res=await fetch(new URL(`./runtime/${name}`,location.href));if(!res.ok)throw new Error(`開機資產載入失敗：${name}`);return [name,new Uint8Array(await res.arrayBuffer())];}));
@@ -99,6 +99,7 @@ $('ctrl').onclick=()=>{ctrl=!ctrl; $('ctrl').setAttribute('aria-pressed',String(
 term.attachCustomKeyEventHandler(event=>{if(ctrl&&event.type==='keydown'&&event.key.length===1){term.input(String.fromCharCode(event.key.toUpperCase().charCodeAt(0)&31),true);ctrl=false;$('ctrl').setAttribute('aria-pressed','false');return false;}return true;});
 const keys={Escape:'\x1b',Tab:'\t',ArrowUp:'\x1b[A',ArrowDown:'\x1b[B',ArrowLeft:'\x1b[D',ArrowRight:'\x1b[C',PageUp:'\x1b[5~',PageDown:'\x1b[6~'};
 for(const button of document.querySelectorAll('[data-key]')){button.onpointerdown=e=>e.preventDefault();button.onclick=()=>{term.input(keys[button.dataset.key],true);term.focus();};}
+window.addEventListener('error',()=>{if(running){status('引擎發生錯誤。請重新載入頁面以釋放磁碟，再檢查環境。');$('power').disabled=true;}});
 window.addEventListener('beforeunload',event=>{if(running||busy){event.preventDefault();event.returnValue='';}});
 let installPrompt;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('install').hidden=false;});

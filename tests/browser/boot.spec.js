@@ -4,6 +4,7 @@ import {resolve,join} from 'node:path';
 const test=base.extend({context:async({},use)=>{
  const profile=process.env.E2E_PROFILE || await mkdtemp(join(resolve('.build'),'browser-profile-'));
  const context=await chromium.launchPersistentContext(profile,{headless:true,baseURL:'http://127.0.0.1:4173'});
+ if(process.env.E2E_PROFILE){const session=await context.newCDPSession(context.pages()[0]);await session.send('Storage.clearDataForOrigin',{origin:'http://127.0.0.1:4173',storageTypes:'service_workers,cache_storage'});await session.detach();}
  try{await use(context);}finally{await context.close();if(!process.env.E2E_PROFILE)await rm(profile,{recursive:true,force:true});}
 }});
 import {existsSync} from 'node:fs';
