@@ -45,9 +45,6 @@ function securityHeaders() {
       };
 }
 
-/**
- * Start the static HTTP server for `dist/`, optionally with SSE live reload.
- */
 export function startServer({
   liveReload = false,
   port = Number(process.env.PORT || 4173),

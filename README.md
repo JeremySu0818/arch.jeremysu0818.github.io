@@ -15,10 +15,8 @@ Linux x86-64、Node.js 24、GNU tar、curl、fakeroot、zstd、dpkg-deb、gpg、
 
 ```sh
 npm ci
-npm ci --prefix wisp-relay
 scripts/build-engine.sh
-npm run check
-npm run release
+npm run quality
 npm run dev
 ```
 
@@ -26,11 +24,7 @@ npm run dev
 
 ## 網路與資料
 
-```sh
-sudo docker compose -f wisp-relay/compose.yaml up -d --build
-```
-
-將主機既有的反向代理（Caddy / Nginx）將 `你的代理網域` 轉發至 `127.0.0.1:39147`（需支援 WebSocket），並在設定輸入 `wss://你的代理網域/`。需要更新整個 Arch 系統時使用 `pacman -Syu`。
+可自行部署外部 Wisp 代理服務，並透過反向代理（Caddy / Nginx）將 `你的代理網域` 轉發至代理服務位址（需支援 WebSocket），接著在「設定」輸入 `wss://你的代理網域/`。需要更新整個 Arch 系統時使用 `pacman -Syu`。
 
 清除網站資料會刪除 OPFS 磁碟。可以在關機後匯出 kwdata 資料磁碟，還原時搭配相同的根映像。舊版完整 PC 的 raw 根磁碟與此 overlay 格式不同。
 

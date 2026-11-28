@@ -6,8 +6,25 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "build": "node scripts/build.mjs",
-    "check": "node scripts/check.mjs",
-    "release": "npm run build && node scripts/verify-release.mjs"
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix --max-warnings 0",
+    "typecheck": "tsc -b",
+    "deadcode": "knip",
+    "check": "npm run lint && npm run typecheck",
+    "release": "npm run build && node scripts/verify-release.mjs",
+    "quality": "npm run lint && npm run typecheck && npm run deadcode && npm run release"
+  },
+  "knip": {
+    "entry": [
+      "src/app.ts",
+      "src/worker/kernel-worker.ts",
+      "src/worker/sw.ts",
+      "scripts/*.mjs"
+    ],
+    "project": [
+      "src/**/*.ts",
+      "scripts/**/*.mjs"
+    ]
   },
   "dependencies": {
     "@xterm/addon-clipboard": "0.2.0",
@@ -22,6 +39,16 @@
     "unkernel": "0.2.0-261127-3b71fa5"
   },
   "devDependencies": {
-    "esbuild": "0.25.12"
+    "@eslint/js": "^9.39.5",
+    "esbuild": "0.25.12",
+    "eslint": "^9.39.5",
+    "eslint-import-resolver-typescript": "^4.4.5",
+    "eslint-plugin-import-x": "^4.18.1",
+    "eslint-plugin-sonarjs": "^4.2.3",
+    "eslint-plugin-unused-imports": "^4.4.1",
+    "globals": "^17.14.0",
+    "knip": "^6.49.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0"
   }
 }

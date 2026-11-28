@@ -1,0 +1,122 @@
+import {
+  type RuntimeAssetHandles,
+  type WorkerCommand,
+  type WorkerEvent,
+} from '../shared/protocol';
+import { diskDirectory, type DiskEntry, exclusive } from './diskStorage';
+
+export interface VmSessionHandle {
+  sendInput(text: Uint8Array | string): void;
+  resize(cols: number, rows: number): void;
+}
+
+export interface RunVmSessionOptions {
+  readonly diskEntry: DiskEntry;
+  readonly assets: RuntimeAssetHandles<FileSystemFileHandle>;
+  readonly memoryMiB: number;
+  readonly proxy: string;
+  readonly cols: number;
+  readonly rows: number;
+  readonly onReady: (handle: VmSessionHandle) => void;
+  readonly onStarted: () => void;
+  readonly onOutput: (bytes: Uint8Array) => void;
+  readonly onExitClean: () => void;
+}
+
+export function validateProxyUrl(rawProxy: string): string {
+  const proxy = rawProxy.trim();
+  if (!proxy) return '';
+  const url = new URL(proxy);
+  const isLocalHost = ['localhost', '127.0.0.1', '[::1]'].includes(
+    location.hostname,
+  );
+  if (url.protocol !== 'wss:' && !(isLocalHost && url.protocol === 'ws:')) {
+    throw new Error('請使用安全的 wss:// 網路代理。');
+  }
+  if (url.username || url.password) {
+    throw new Error('代理網址不可包含使用者密碼。');
+  }
+  return proxy;
+}
+
+function postCommand(
+  worker: Worker,
+  command: WorkerCommand<FileSystemFileHandle>,
+): void {
+  worker.postMessage(command);
+}
+
+export async function runVmSession({
+  diskEntry,
+  assets,
+  memoryMiB,
+  proxy,
+  cols,
+  rows,
+  onReady,
+  onStarted,
+  onOutput,
+  onExitClean,
+}: RunVmSessionOptions): Promise<void> {
+  await exclusive(diskEntry.id, async () => {
+    const disk = await (await diskDirectory()).getFileHandle(diskEntry.file);
+    const worker = new Worker(new URL('./kernel-worker.js', location.href), {
+      type: 'module',
+    });
+    onReady({
+      sendInput: (text) => {
+        postCommand(worker, { type: 'input', text });
+      },
+      resize: (nextCols, nextRows) => {
+        postCommand(worker, { type: 'resize', cols: nextCols, rows: nextRows });
+      },
+    });
+
+    try {
+      await new Promise<void>((resolve, reject) => {
+        worker.onmessage = ({ data }: MessageEvent<WorkerEvent>) => {
+          switch (data.type) {
+            case 'output':
+              onOutput(data.bytes);
+              break;
+            case 'started':
+              onStarted();
+              break;
+            case 'error':
+              reject(new Error(data.message));
+              break;
+            case 'exit':
+              if (data.code !== 0) {
+                reject(
+                  new Error(
+                    `核心已停止（${String(data.code)}）${data.reason}`,
+                  ),
+                );
+              } else {
+                onExitClean();
+                resolve();
+              }
+              break;
+          }
+        };
+        worker.onerror = (event) => {
+          reject(new Error(event.message || '核心 Worker 中止。'));
+        };
+        worker.onmessageerror = () => {
+          reject(new Error('核心 Worker 訊息無法解析。'));
+        };
+        postCommand(worker, {
+          type: 'boot',
+          assets,
+          disk,
+          memoryMiB,
+          proxy,
+          cols,
+          rows,
+        });
+      });
+    } finally {
+      worker.terminate();
+    }
+  });
+}

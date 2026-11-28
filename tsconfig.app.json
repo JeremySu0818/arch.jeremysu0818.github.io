@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["DOM", "DOM.Iterable", "DOM.AsyncIterable", "ES2022"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "allowJs": false,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "composite": true,
+    "emitDeclarationOnly": true,
+    "rootDir": "./src",
+    "outDir": "./.build/tsc/app",
+    "tsBuildInfoFile": "./.build/tsc/app.tsbuildinfo"
+  },
+  "include": [
+    "src/app.ts",
+    "src/services/**/*.ts",
+    "src/ui/**/*.ts",
+    "src/types/**/*.d.ts"
+  ],
+  "references": [{ "path": "./tsconfig.shared.json" }]
+}

@@ -1,0 +1,27 @@
+import { type RuntimeAssetName } from './constants';
+
+export type RuntimeAssetHandles<TFileHandle> = Record<
+  RuntimeAssetName,
+  TFileHandle
+>;
+
+export interface WorkerBootPayload<TDiskHandle, TAssetHandle = TDiskHandle> {
+  readonly type: 'boot';
+  readonly assets: RuntimeAssetHandles<TAssetHandle>;
+  readonly disk: TDiskHandle;
+  readonly memoryMiB: number;
+  readonly proxy: string;
+  readonly cols: number;
+  readonly rows: number;
+}
+
+export type WorkerCommand<TDiskHandle, TAssetHandle = TDiskHandle> =
+  | WorkerBootPayload<TDiskHandle, TAssetHandle>
+  | { readonly type: 'input'; readonly text: Uint8Array | string }
+  | { readonly type: 'resize'; readonly cols: number; readonly rows: number };
+
+export type WorkerEvent =
+  | { readonly type: 'started' }
+  | { readonly type: 'output'; readonly bytes: Uint8Array }
+  | { readonly type: 'error'; readonly message: string }
+  | { readonly type: 'exit'; readonly code: number; readonly reason: string };
