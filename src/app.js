@@ -7,6 +7,7 @@ const $ = id => document.getElementById(id);
 
 let list = [];
 let manifest;
+let startError = null;
 let running = false;
 let busy = false;
 let worker;
@@ -87,7 +88,8 @@ function progress({received, written}) {
 }
 
 action('create', async () => {
-  if (!manifest) throw new Error('需要有效的 Arch 執行環境清單才能建立磁碟。');
+  if (startError) throw startError;
+  if (!manifest) manifest = await loadManifest();
   const name = prompt('為本機環境命名', 'Arch Linux');
   if (!name?.trim()) return;
   const {quota, usage} = await navigator.storage.estimate();
@@ -287,14 +289,23 @@ async function start() {
   if (!('serviceWorker' in navigator)) {
     throw new Error('瀏覽器未提供 Service Worker，無法建立離線與隔離環境。');
   }
-  await navigator.serviceWorker.register('./sw.js', {scope: './'});
+  const registration = await navigator.serviceWorker.register('./sw.js', {scope: './'});
   await navigator.serviceWorker.ready;
   if (!navigator.serviceWorker.controller) {
-    status('正在啟用本機隔離環境…');
-    await new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, {once: true}));
-    location.reload();
-    return;
+    if (registration.active && !sessionStorage.getItem('arch-sw-reloaded')) {
+      sessionStorage.setItem('arch-sw-reloaded', '1');
+      status('正在啟用本機隔離環境…');
+      location.reload();
+      return;
+    }
+    if (!registration.active) {
+      status('正在啟用本機隔離環境…');
+      await new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, {once: true}));
+      location.reload();
+      return;
+    }
   }
+  sessionStorage.removeItem('arch-sw-reloaded');
   if (!crossOriginIsolated) {
     throw new Error('跨來源隔離尚未啟用，無法配置 SharedArrayBuffer。請關閉同網域舊分頁後重新開啟。');
   }
@@ -307,6 +318,9 @@ async function start() {
   if (!list.length) term.writeln('請在「設定」建立資料磁碟，再啟動 Arch Linux。');
 }
 
-start().catch(fail).finally(update);
+start().catch(error => {
+  startError = error;
+  fail(error);
+}).finally(update);
 
 export {term as terminal};
