@@ -1,5 +1,11 @@
 import {Terminal} from '@xterm/xterm';
 import {FitAddon} from '@xterm/addon-fit';
+import {WebglAddon} from '@xterm/addon-webgl';
+import {ImageAddon} from '@xterm/addon-image';
+import {Unicode11Addon} from '@xterm/addon-unicode11';
+import {ClipboardAddon} from '@xterm/addon-clipboard';
+import {SearchAddon} from '@xterm/addon-search';
+import {WebLinksAddon} from '@xterm/addon-web-links';
 
 const FONT_SIZE_KEY = 'arch-font-size';
 const DEFAULT_FONT_SIZE = 14;
@@ -50,8 +56,9 @@ function savedFontSize() {
     : DEFAULT_FONT_SIZE;
 }
 
-export function createTerminal({container, menu, ctrlButton, focusButton, keyButtons, onStatus}) {
+export function createTerminal({container, menu, searchBar, ctrlButton, focusButton, keyButtons, onStatus, onTitle}) {
   const term = new Terminal({
+    allowProposedApi: true,
     cursorBlink: true,
     cursorStyle: 'block',
     cursorInactiveStyle: 'outline',
@@ -64,11 +71,59 @@ export function createTerminal({container, menu, ctrlButton, focusButton, keyBut
     altClickMovesCursor: true,
     rightClickSelectsWord: false,
     theme: GNU_VGA_THEME,
+    vtExtensions: {
+      kittyKeyboard: true,
+      kittySgrBoldFaintControl: true,
+    },
   });
 
   const fit = new FitAddon();
+  const unicode11 = new Unicode11Addon();
+  const clipboard = new ClipboardAddon();
+  const search = new SearchAddon();
+  const image = new ImageAddon({
+    enableSizeReports: true,
+    sixelSupport: true,
+    sixelScrolling: true,
+    iipSupport: true,
+    pixelLimit: 16777216,
+    storageLimit: 64,
+    showPlaceholder: true,
+  });
+  const webLinks = new WebLinksAddon((event, uri) => {
+    if ((event.ctrlKey || event.metaKey) && /^https?:\/\//i.test(uri)) {
+      window.open(uri, '_blank', 'noopener,noreferrer');
+    }
+  });
+
   term.loadAddon(fit);
+  term.loadAddon(unicode11);
+  term.loadAddon(clipboard);
+  term.loadAddon(search);
+  term.loadAddon(image);
+  term.loadAddon(webLinks);
+  term.unicode.activeVersion = '11';
   term.open(container);
+
+  try {
+    const webgl = new WebglAddon();
+    webgl.onContextLoss(() => webgl.dispose());
+    term.loadAddon(webgl);
+  } catch {
+    /* Fall back to default Canvas/DOM renderer when WebGL is unavailable. */
+  }
+
+  if (onTitle) {
+    term.onTitleChange(title => onTitle(title));
+  }
+  term.parser.registerOscHandler(9, data => {
+    if (data && !data.startsWith('4;')) onStatus?.(data.slice(0, 120));
+    return true;
+  });
+  term.parser.registerOscHandler(777, data => {
+    if (data.startsWith('notify;')) onStatus?.(data.slice(7).replace(/;/g, ': ').slice(0, 120));
+    return true;
+  });
 
   const safeFit = () => {
     try {
@@ -219,12 +274,72 @@ export function createTerminal({container, menu, ctrlButton, focusButton, keyBut
     openContextMenu(event.clientX, event.clientY);
   });
 
+  const searchInput = searchBar?.querySelector('#term-search-input');
+  const searchPrev = searchBar?.querySelector('#term-search-prev');
+  const searchNext = searchBar?.querySelector('#term-search-next');
+  const searchClose = searchBar?.querySelector('#term-search-close');
+  const searchOptions = {
+    incremental: true,
+    decorations: {
+      matchBackground: '#555555',
+      matchBorder: '#aaaaaa',
+      matchOverviewRuler: '#555555',
+      activeMatchBackground: '#aaaaaa',
+      activeMatchBorder: '#ffffff',
+      activeMatchColorOverviewRuler: '#ffffff',
+    },
+  };
+
+  function openSearchBar() {
+    if (!searchBar || !searchInput) return;
+    const selected = term.getSelection();
+    if (selected && !selected.includes('\n')) searchInput.value = selected;
+    searchBar.hidden = false;
+    safeFit();
+    searchInput.focus();
+    searchInput.select();
+    if (searchInput.value) search.findNext(searchInput.value, searchOptions);
+  }
+
+  function closeSearchBar({refocus = true} = {}) {
+    if (!searchBar || searchBar.hidden) return;
+    searchBar.hidden = true;
+    search.clearDecorations();
+    safeFit();
+    if (refocus) term.focus();
+  }
+
+  if (searchBar && searchInput) {
+    searchInput.addEventListener('input', () => {
+      if (searchInput.value) search.findNext(searchInput.value, searchOptions);
+      else search.clearDecorations();
+    });
+    searchInput.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeSearchBar({refocus: true});
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        if (!searchInput.value) return;
+        if (event.shiftKey) search.findPrevious(searchInput.value, {...searchOptions, incremental: false});
+        else search.findNext(searchInput.value, {...searchOptions, incremental: false});
+      }
+    });
+    searchPrev?.addEventListener('click', () => {
+      if (searchInput.value) search.findPrevious(searchInput.value, {...searchOptions, incremental: false});
+    });
+    searchNext?.addEventListener('click', () => {
+      if (searchInput.value) search.findNext(searchInput.value, {...searchOptions, incremental: false});
+    });
+    searchClose?.addEventListener('click', () => closeSearchBar({refocus: true}));
+  }
+
   if (menu) {
     menu.addEventListener('click', event => {
       const item = event.target.closest('button[data-action]');
       if (!item || item.disabled) return;
       const actionName = item.dataset.action;
-      closeContextMenu({refocus: true});
+      closeContextMenu({refocus: actionName !== 'search'});
       switch (actionName) {
         case 'copy':
           void copySelection();
@@ -234,6 +349,9 @@ export function createTerminal({container, menu, ctrlButton, focusButton, keyBut
           break;
         case 'select-all':
           term.selectAll();
+          break;
+        case 'search':
+          openSearchBar();
           break;
         case 'clear':
           term.clear();
@@ -286,6 +404,12 @@ export function createTerminal({container, menu, ctrlButton, focusButton, keyBut
         event.preventDefault();
         event.stopPropagation();
         if (event.type === 'keydown') term.selectAll();
+        return false;
+      }
+      if (event.code === 'KeyF' || keyLower === 'f') {
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.type === 'keydown') openSearchBar();
         return false;
       }
       if (event.code === 'KeyS' || keyLower === 's' || event.code === 'KeyB' || keyLower === 'b') {

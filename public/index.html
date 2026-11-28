@@ -21,6 +21,13 @@
         <button id="fullscreen" aria-label="切換全螢幕" title="切換全螢幕">全螢幕</button>
       </nav>
     </header>
+    <div id="term-search" class="term-search" role="search" aria-label="搜尋終端機輸出" hidden>
+      <label for="term-search-input">搜尋</label>
+      <input id="term-search-input" type="text" autocomplete="off" spellcheck="false" placeholder="關鍵字…">
+      <button type="button" id="term-search-prev" aria-label="上一筆">↑</button>
+      <button type="button" id="term-search-next" aria-label="下一筆">↓</button>
+      <button type="button" id="term-search-close" aria-label="關閉搜尋">關閉</button>
+    </div>
     <div class="terminal-frame">
       <section id="terminal" aria-label="Linux 終端機"></section>
     </div>
@@ -32,13 +39,14 @@
     </div>
     <footer>
       <span id="status" role="status">正在檢查執行環境…</span>
-      <span class="key-hints" aria-hidden="true">Ctrl+Shift+C 複製 | Ctrl+Shift+V 貼上 | Ctrl+Shift+S 設定 | Shift+選取 | 中鍵貼上</span>
+      <span class="key-hints" aria-hidden="true">Ctrl+Shift+C 複製 | Ctrl+Shift+V 貼上 | Ctrl+Shift+F 搜尋 | Ctrl+Shift+S 設定 | Shift+選取</span>
       <span id="elapsed">未啟動</span>
     </footer>
     <menu id="term-menu" class="term-menu" role="menu" aria-label="終端機操作" hidden>
       <button type="button" role="menuitem" data-action="copy"><span>複製</span><kbd>Ctrl+Shift+C</kbd></button>
       <button type="button" role="menuitem" data-action="paste"><span>貼上</span><kbd>Ctrl+Shift+V</kbd></button>
       <button type="button" role="menuitem" data-action="select-all"><span>全選</span><kbd>Ctrl+Shift+A</kbd></button>
+      <button type="button" role="menuitem" data-action="search"><span>搜尋</span><kbd>Ctrl+Shift+F</kbd></button>
       <button type="button" role="menuitem" data-action="clear"><span>清除畫面</span></button>
     </menu>
     <dialog id="help-dialog" aria-labelledby="settings-title">

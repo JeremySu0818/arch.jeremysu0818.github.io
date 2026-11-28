@@ -21,10 +21,14 @@ const status = message => {
 const term = createTerminal({
   container: $('terminal'),
   menu: $('term-menu'),
+  searchBar: $('term-search'),
   ctrlButton: $('ctrl'),
   focusButton: $('focus'),
   keyButtons: document.querySelectorAll('[data-key]'),
   onStatus: status,
+  onTitle: title => {
+    document.title = title ? `${title} — GNU/Arch Linux` : 'GNU/Arch Linux 終端機';
+  },
 });
 
 term.onData(text => worker?.postMessage({type: 'input', text}));

@@ -96,4 +96,39 @@ test.describe('Linux terminal mouse, selection, copy and paste', () => {
     const selected = await page.evaluate(async () => (await import('/app.js')).terminal.getSelection());
     expect(selected).toContain('mouse_mode_line_abc');
   });
+
+  test('Unicode 11, Kitty keyboard query, OSC title/52, and TUI search bar work', async ({page, context}) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto('/');
+    await expect(page.locator('#status')).toContainText('準備就緒');
+
+    const unicodeVersion = await page.evaluate(async () => {
+      const {terminal} = await import('/app.js');
+      window.__sent = [];
+      terminal.onData(data => window.__sent.push(data));
+      terminal.reset();
+      terminal.writeln('alpha_line_01');
+      terminal.writeln('kitty_search_target_99');
+      // Query Kitty keyboard protocol state and set OSC 0 title + OSC 52 clipboard.
+      terminal.write('\x1b[?u');
+      terminal.write('\x1b]0;arch-tty-title\x07');
+      terminal.write(`\x1b]52;c;${btoa('osc52_copied_value')}\x07`);
+      return terminal.unicode.activeVersion;
+    });
+
+    expect(unicodeVersion).toBe('11');
+    await expect.poll(async () => (await page.evaluate(() => window.__sent)).join('')).toContain('\x1b[?0u');
+    await expect(page).toHaveTitle(/arch-tty-title/);
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('osc52_copied_value');
+
+    // Ctrl+Shift+F opens the GNU TUI search bar and finds the target text.
+    await page.locator('.xterm-screen').click();
+    await page.keyboard.press('Control+Shift+KeyF');
+    const searchInput = page.locator('#term-search-input');
+    await expect(searchInput).toBeVisible();
+    await searchInput.fill('kitty_search_target_99');
+    await expect.poll(async () => page.evaluate(async () => (await import('/app.js')).terminal.getSelection())).toContain('kitty_search_target_99');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#term-search')).toBeHidden();
+  });
 });

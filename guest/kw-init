@@ -34,7 +34,7 @@ if [ -s /etc/resolv.conf ]; then
     cp /etc/resolv.conf /arch/etc/resolv.conf || abort 'unable to set DNS servers'
 fi
 trap shutdown USR1 TERM
-export TERM=xterm-256color HOME=/root USER=root LOGNAME=root LANG=C.UTF-8
+export TERM=xterm-256color COLORTERM=truecolor HOME=/root USER=root LOGNAME=root LANG=C.UTF-8
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/bin
 /run/kw-lower/bin/setsid -c /run/kw-lower/bin/chroot /arch /bin/bash --login -i </dev/hvc0 >/dev/hvc0 2>&1 &
 wait "$!"
