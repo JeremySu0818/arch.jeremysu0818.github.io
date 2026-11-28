@@ -1,3 +1,4 @@
+// @license magnet:?xt=urn:btih:cf05388f2679ee054f2beb29a391d25f4e673ac3&dn=gpl-2.0.txt GPL-2.0-or-later
 const VERSION = '__SHELL_VERSION__';
 const SHELL = __SHELL_FILES__;
 const SHELL_CACHE = `arch-shell-${VERSION}`;
@@ -36,3 +37,4 @@ self.addEventListener('fetch',event=>{
     catch(e){if(request.mode==='navigate'){const index=await shell.match(new URL('./index.html',self.location).href);if(index)return isolated(index);}throw e;}
   })());
 });
+// @license-end

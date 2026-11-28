@@ -15,9 +15,9 @@
     <header>
       <h1>GNU/Arch Linux <small>x86-64</small></h1>
       <nav aria-label="工作階段">
-        <button id="boot" disabled>啟動</button>
-        <button id="power" disabled>關機</button>
-        <button id="help" aria-haspopup="dialog">設定</button>
+        <button id="boot" disabled title="啟動 (Ctrl+Shift+B)">啟動</button>
+        <button id="power" disabled title="關機">關機</button>
+        <button id="help" aria-haspopup="dialog" title="設定 (Ctrl+Shift+S)">設定</button>
         <button id="fullscreen" aria-label="切換全螢幕" title="切換全螢幕">全螢幕</button>
       </nav>
     </header>
@@ -32,7 +32,7 @@
     </div>
     <footer>
       <span id="status" role="status">正在檢查執行環境…</span>
-      <span class="key-hints" aria-hidden="true">Ctrl+Shift+C 複製 | Ctrl+Shift+V 貼上 | Shift+選取 | 中鍵貼上</span>
+      <span class="key-hints" aria-hidden="true">Ctrl+Shift+C 複製 | Ctrl+Shift+V 貼上 | Ctrl+Shift+S 設定 | Shift+選取 | 中鍵貼上</span>
       <span id="elapsed">未啟動</span>
     </footer>
     <menu id="term-menu" class="term-menu" role="menu" aria-label="終端機操作" hidden>
@@ -76,6 +76,20 @@
         <button id="install" hidden>安裝應用程式</button>
         <output id="settings-status"></output>
       </div>
+    </dialog>
+    <dialog id="tui-dialog" aria-labelledby="tui-dialog-title">
+      <div class="dialog-title">
+        <h2 id="tui-dialog-title">確認</h2>
+        <button type="button" id="tui-dialog-close" aria-label="關閉">關閉</button>
+      </div>
+      <form id="tui-dialog-form" class="settings-content">
+        <p id="tui-dialog-message"></p>
+        <input id="tui-dialog-input" type="text" autocomplete="off" spellcheck="false" hidden>
+        <div class="dialog-actions">
+          <button type="submit" id="tui-dialog-ok">確定</button>
+          <button type="button" id="tui-dialog-cancel">取消</button>
+        </div>
+      </form>
     </dialog>
   </main>
   <script type="module" src="./app.js"></script>

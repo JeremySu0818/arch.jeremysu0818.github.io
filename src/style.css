@@ -1,25 +1,32 @@
 @import '@xterm/xterm/css/xterm.css';
 
+/*
+ * Strict GNU GRUB / IBM VGA 16-color text-mode design tokens:
+ * black (#000000), dark-gray (#555555), light-gray (#aaaaaa),
+ * white (#ffffff), light-red (#ff5555).
+ */
 :root {
   color-scheme: dark;
-  font: 14px/1.4 "DejaVu Sans Mono", "Liberation Mono", "Noto Sans Mono CJK TC", "Ubuntu Mono", Consolas, ui-monospace, monospace;
-  color: #cccccc;
-  background: #000000;
+  font-size: 100%;
   --bg: #000000;
-  --fg: #cccccc;
+  --fg: #aaaaaa;
   --fg-bright: #ffffff;
-  --muted: #888888;
-  --border: #888888;
-  --frame: #aaaaaa;
-  --inv-bg: #cccccc;
+  --dim: #555555;
+  --border: #aaaaaa;
+  --inv-bg: #aaaaaa;
   --inv-fg: #000000;
   --danger: #ff5555;
-  --disabled: #555555;
 }
 
 * {
   box-sizing: border-box;
   border-radius: 0;
+}
+
+body {
+  font: 0.875rem/1.4 "DejaVu Sans Mono", "Liberation Mono", "Noto Sans Mono CJK TC", "Ubuntu Mono", Consolas, ui-monospace, monospace;
+  color: var(--fg);
+  background: var(--bg);
 }
 
 body, h1, h2, p, menu {
@@ -32,11 +39,27 @@ button, select, input {
   color: inherit;
 }
 
-button, select, input[type=url] {
+button, select, input[type=url], input[type=text] {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--fg);
   padding: 0.25rem 0.6rem;
+}
+
+select {
+  padding-right: 1.75rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23aaaaaa' d='M2 4h8L6 9z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.5rem center;
+  cursor: pointer;
+}
+
+select option {
+  background: var(--bg);
+  color: var(--fg);
 }
 
 button {
@@ -48,17 +71,28 @@ button:enabled:focus-visible {
   background: var(--inv-bg);
   color: var(--inv-fg);
   border-color: var(--inv-bg);
+  outline: none;
 }
 
-button:disabled {
-  color: var(--disabled);
-  border-color: #444444;
+button:disabled,
+select:disabled,
+input:disabled {
+  color: var(--dim);
+  border-color: var(--dim);
   cursor: default;
+}
+
+select:focus-visible,
+input[type=url]:focus-visible,
+input[type=text]:focus-visible {
+  border-color: var(--fg-bright);
+  color: var(--fg-bright);
+  outline: none;
 }
 
 :focus-visible {
   outline: 1px solid var(--fg-bright);
-  outline-offset: 1px;
+  outline-offset: 0;
 }
 
 .workspace {
@@ -93,7 +127,7 @@ h1 {
 }
 
 small {
-  color: var(--muted);
+  color: var(--fg);
   font-weight: normal;
 }
 
@@ -108,7 +142,7 @@ nav, .mobile-keys, .disk-actions {
   min-height: 0;
   min-width: 0;
   margin: 0 0.5rem;
-  border: 1px solid var(--frame);
+  border: 1px solid var(--border);
   display: flex;
   background: var(--bg);
 }
@@ -126,28 +160,36 @@ nav, .mobile-keys, .disk-actions {
   padding: 4px 6px;
 }
 
-.xterm .xterm-viewport {
-  background-color: var(--bg) !important;
-  scrollbar-color: #666666 #000000;
+.xterm .xterm-viewport,
+dialog {
+  scrollbar-color: var(--dim) var(--bg);
   scrollbar-width: thin;
 }
 
-.xterm .xterm-viewport::-webkit-scrollbar {
+.xterm .xterm-viewport {
+  background-color: var(--bg) !important;
+}
+
+.xterm .xterm-viewport::-webkit-scrollbar,
+dialog::-webkit-scrollbar {
   width: 8px;
 }
 
-.xterm .xterm-viewport::-webkit-scrollbar-track {
-  background: #000000;
+.xterm .xterm-viewport::-webkit-scrollbar-track,
+dialog::-webkit-scrollbar-track {
+  background: var(--bg);
 }
 
-.xterm .xterm-viewport::-webkit-scrollbar-thumb {
-  background: #666666;
+.xterm .xterm-viewport::-webkit-scrollbar-thumb,
+dialog::-webkit-scrollbar-thumb {
+  background: var(--dim);
 }
 
 footer {
+  flex-wrap: wrap;
   font-size: 0.85rem;
   color: var(--fg);
-  border-top: 1px solid #333333;
+  border-top: 1px solid var(--dim);
 }
 
 #status {
@@ -155,8 +197,8 @@ footer {
 }
 
 .key-hints {
-  color: var(--muted);
-  white-space: nowrap;
+  color: var(--fg);
+  overflow-wrap: anywhere;
 }
 
 #elapsed {
@@ -179,7 +221,7 @@ footer {
   position: fixed;
   z-index: 50;
   min-width: 14rem;
-  border: 1px solid var(--frame);
+  border: 1px solid var(--border);
   background: var(--bg);
   padding: 0.15rem 0;
   list-style: none;
@@ -207,7 +249,7 @@ footer {
 
 .term-menu kbd {
   font: inherit;
-  color: var(--muted);
+  color: var(--fg);
 }
 
 .term-menu button:enabled:hover kbd,
@@ -221,12 +263,12 @@ dialog {
   width: min(34rem, calc(100% - 1.5rem));
   max-height: 90dvh;
   color: var(--fg);
-  border: 1px solid var(--frame);
+  border: 1px solid var(--border);
   background: var(--bg);
 }
 
 dialog::backdrop {
-  background: #000000cc;
+  background: var(--bg);
 }
 
 .dialog-title {
@@ -253,6 +295,7 @@ dialog::backdrop {
   background: var(--inv-fg);
   color: var(--inv-bg);
   border-color: var(--inv-fg);
+  outline: none;
 }
 
 .settings-content {
@@ -285,24 +328,35 @@ fieldset > label:first-of-type {
   margin-top: 0.15rem;
 }
 
-select, input[type=url], meter {
+select, input[type=url], input[type=text], meter {
   width: 100%;
 }
 
+/* GNU dialog(1) segmented gauge meter */
 meter {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
   display: block;
   height: 0.85rem;
   margin-bottom: 0.55rem;
-  background: #111111;
+  background: var(--bg);
   border: 1px solid var(--border);
 }
 
 meter::-webkit-meter-bar {
-  background: #111111;
+  background: var(--bg);
+  border: 0;
 }
 
-meter::-webkit-meter-optimum-value {
-  background: var(--inv-bg);
+meter::-webkit-meter-optimum-value,
+meter::-webkit-meter-suboptimum-value,
+meter::-webkit-meter-even-less-good-value {
+  background: repeating-linear-gradient(90deg, var(--inv-bg) 0 0.55ch, var(--bg) 0.55ch 0.75ch);
+}
+
+meter::-moz-meter-bar {
+  background: repeating-linear-gradient(90deg, var(--inv-bg) 0 0.55ch, var(--bg) 0.55ch 0.75ch);
 }
 
 #usage {
@@ -313,7 +367,7 @@ meter::-webkit-meter-optimum-value {
 #network-hint {
   margin-top: 0.4rem;
   font-size: 0.85rem;
-  color: var(--muted);
+  color: var(--fg);
 }
 
 #delete:enabled {
@@ -326,6 +380,7 @@ meter::-webkit-meter-optimum-value {
   background: var(--danger);
   color: var(--inv-fg);
   border-color: var(--danger);
+  outline: none;
 }
 
 #install {
@@ -336,15 +391,25 @@ meter::-webkit-meter-optimum-value {
   display: block;
   margin-top: 0.75rem;
   padding-top: 0.5rem;
-  border-top: 1px solid #333333;
+  border-top: 1px solid var(--dim);
   color: var(--fg);
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 900px) {
-  .key-hints {
-    display: none;
-  }
+#tui-dialog-message {
+  color: var(--fg-bright);
+  overflow-wrap: anywhere;
+}
+
+#tui-dialog-input {
+  margin-top: 0.65rem;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.85rem;
 }
 
 @media (pointer: coarse), (max-width: 640px) {

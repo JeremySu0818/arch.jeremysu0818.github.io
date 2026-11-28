@@ -31,8 +31,9 @@ test('Arch x86-64 userspace, signed packages and offline persistent reboot', asy
   await page.goto('/');
   await expect(page.locator('#status')).toContainText('準備就緒');
   await page.locator('#help').click();
-  page.once('dialog',dialog=>dialog.accept('Acceptance Arch'));
   await page.locator('#create').click();
+  await page.locator('#tui-dialog-input').fill('Acceptance Arch');
+  await page.locator('#tui-dialog-ok').click();
   await expect(page.locator('#boot')).toBeEnabled({timeout:300000});
   if(process.env.E2E_PROXY) await page.locator('#proxy').fill(process.env.E2E_PROXY);
   await page.keyboard.press('Escape');

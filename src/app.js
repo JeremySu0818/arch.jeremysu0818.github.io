@@ -34,8 +34,71 @@ term.onResize(({cols, rows}) => worker?.postMessage({type: 'resize', cols, rows}
 const fail = error => {
   console.error(error);
   status(error.message || String(error));
-  term.writeln(`\r\n\x1b[31m${String(error.message || error).replace(/[\x00-\x1f\x7f]/g, ' ')}\x1b[0m`);
+  term.writeln(`\r\n\x1b[91m${String(error.message || error).replace(/[\x00-\x1f\x7f]/g, ' ')}\x1b[0m`);
 };
+
+function openTuiDialog({title, message, mode, defaultValue = ''}) {
+  return new Promise(resolve => {
+    const dialog = $('tui-dialog');
+    const form = $('tui-dialog-form');
+    const input = $('tui-dialog-input');
+    const ok = $('tui-dialog-ok');
+    const cancel = $('tui-dialog-cancel');
+    const close = $('tui-dialog-close');
+
+    $('tui-dialog-title').textContent = title;
+    $('tui-dialog-message').textContent = message;
+    const isPrompt = mode === 'prompt';
+    input.hidden = !isPrompt;
+    input.value = isPrompt ? defaultValue : '';
+
+    let settled = false;
+    const finish = result => {
+      if (settled) return;
+      settled = true;
+      form.removeEventListener('submit', onSubmit);
+      cancel.removeEventListener('click', onCancel);
+      close.removeEventListener('click', onCancel);
+      dialog.removeEventListener('cancel', onCancel);
+      dialog.removeEventListener('keydown', onKeyDown);
+      if (dialog.open) dialog.close();
+      resolve(result);
+    };
+
+    const onSubmit = event => {
+      event.preventDefault();
+      finish(isPrompt ? input.value : true);
+    };
+    const onCancel = event => {
+      event?.preventDefault();
+      finish(isPrompt ? null : false);
+    };
+    const onKeyDown = event => {
+      if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') &&
+          (document.activeElement === ok || document.activeElement === cancel)) {
+        event.preventDefault();
+        (document.activeElement === ok ? cancel : ok).focus();
+      }
+    };
+
+    form.addEventListener('submit', onSubmit);
+    cancel.addEventListener('click', onCancel);
+    close.addEventListener('click', onCancel);
+    dialog.addEventListener('cancel', onCancel);
+    dialog.addEventListener('keydown', onKeyDown);
+
+    dialog.showModal();
+    if (isPrompt) {
+      input.focus();
+      input.select();
+    } else {
+      ok.focus();
+    }
+  });
+}
+
+const tuiConfirm = (title, message) => openTuiDialog({title, message, mode: 'confirm'});
+const tuiPrompt = (title, message, defaultValue = '') => openTuiDialog({title, message, mode: 'prompt', defaultValue});
 
 function update() {
   for (const id of ['create', 'import', 'export', 'resize', 'delete', 'disk', 'memory', 'proxy']) {
@@ -90,7 +153,7 @@ function progress({received, written}) {
 action('create', async () => {
   if (startError) throw startError;
   if (!manifest) manifest = await loadManifest();
-  const name = prompt('為本機環境命名', 'Arch Linux');
+  const name = await tuiPrompt('建立磁碟', '為本機環境命名', 'Arch Linux');
   if (!name?.trim()) return;
   const {quota, usage} = await navigator.storage.estimate();
   if (quota - usage < manifest.diskBytes) throw new Error('可用配額不足以建立資料磁碟。');
@@ -134,7 +197,7 @@ action('export', async () => {
 
 action('delete', async () => {
   const d = selected();
-  if (confirm(`永久刪除「${d.name}」？此操作無法復原。`)) {
+  if (await tuiConfirm('刪除磁碟', `永久刪除「${d.name}」？此操作無法復原。`)) {
     await removeDisk(d);
     status('本機磁碟已刪除。');
   }
@@ -142,7 +205,7 @@ action('delete', async () => {
 
 action('resize', async () => {
   const d = selected();
-  const input = prompt('新磁碟容量（GiB，只能擴充；下次開機會擴充 ext4 檔案系統）', String(Math.ceil(d.bytes / 1024 ** 3) + 2));
+  const input = await tuiPrompt('擴充容量', '新磁碟容量（GiB，只能擴充；下次開機會擴充 ext4 檔案系統）', String(Math.ceil(d.bytes / 1024 ** 3) + 2));
   if (input === null) return;
   const size = Number(input) * 1024 ** 3;
   const {usage, quota} = await navigator.storage.estimate();
@@ -225,8 +288,8 @@ action('boot', async () => {
   });
 });
 
-$('power').onclick = () => {
-  if (running && confirm('儲存工作並回到登入 shell 後，按確定以 exit 正常關機。')) {
+$('power').onclick = async () => {
+  if (running && await tuiConfirm('關機', '儲存工作並回到登入 shell 後，按確定以 exit 正常關機。')) {
     term.input('\x03exit\r', true);
   }
 };
@@ -241,6 +304,31 @@ $('fullscreen').onclick = async () => {
 };
 
 $('help').onclick = () => $('help-dialog').showModal();
+
+const headerNav = document.querySelector('header nav');
+headerNav?.addEventListener('keydown', event => {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  const items = [...headerNav.querySelectorAll('button:enabled')];
+  const index = items.indexOf(document.activeElement);
+  if (index === -1 || items.length < 2) return;
+  event.preventDefault();
+  const next = event.key === 'ArrowRight' ? (index + 1) % items.length : (index - 1 + items.length) % items.length;
+  items[next].focus();
+});
+
+window.addEventListener('keydown', event => {
+  if (!event.ctrlKey || !event.shiftKey || event.altKey || event.metaKey) return;
+  const key = event.key.toLowerCase();
+  if (event.code === 'KeyS' || key === 's') {
+    event.preventDefault();
+    const dlg = $('help-dialog');
+    if (dlg.open) dlg.close();
+    else dlg.showModal();
+  } else if ((event.code === 'KeyB' || key === 'b') && !$('boot').disabled) {
+    event.preventDefault();
+    $('boot').click();
+  }
+});
 
 window.addEventListener('error', () => {
   if (running) {

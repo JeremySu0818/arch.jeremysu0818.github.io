@@ -8,10 +8,10 @@ const MAX_FONT_SIZE = 28;
 
 const GNU_VGA_THEME = {
   background: '#000000',
-  foreground: '#cccccc',
+  foreground: '#aaaaaa',
   cursor: '#ffffff',
   cursorAccent: '#000000',
-  selectionBackground: '#cccccc',
+  selectionBackground: '#aaaaaa',
   selectionForeground: '#000000',
   selectionInactiveBackground: '#555555',
   black: '#000000',
@@ -286,6 +286,9 @@ export function createTerminal({container, menu, ctrlButton, focusButton, keyBut
         event.preventDefault();
         event.stopPropagation();
         if (event.type === 'keydown') term.selectAll();
+        return false;
+      }
+      if (event.code === 'KeyS' || keyLower === 's' || event.code === 'KeyB' || keyLower === 'b') {
         return false;
       }
       if (event.code === 'Equal' || event.key === '+' || event.key === '=') {
