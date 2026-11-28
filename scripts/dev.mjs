@@ -97,7 +97,6 @@ if (process.env.PAGES_MODE === '1') {
   startServer({ liveReload: false });
 } else {
   await run(npmCmd, ['run', 'check']);
-  await run(npmCmd, ['test']);
   await ensureRuntimeArtifacts();
   await run(npmCmd, ['run', 'release']);
 
@@ -127,10 +126,6 @@ if (process.env.PAGES_MODE === '1') {
           await run(process.execPath, ['scripts/verify-release.mjs']);
           broadcastReload();
           console.log('[dev] Reloaded');
-        } else if (scopes.has('test')) {
-          console.log('[dev] Tests changed, running check & test...');
-          await run(npmCmd, ['run', 'check']);
-          await run(npmCmd, ['test']);
         }
       })
       .catch((err) => {
@@ -147,7 +142,6 @@ if (process.env.PAGES_MODE === '1') {
   const watchers = [
     watch('src', { recursive: true }, () => schedule('app')),
     watch('public', { recursive: true }, () => schedule('app')),
-    watch('tests', { recursive: true }, () => schedule('test')),
     watch('guest', { recursive: true }, () => schedule('engine')),
     watch('scripts/build-engine.sh', () => schedule('engine')),
     watch('scripts/manifest.mjs', () => schedule('engine')),

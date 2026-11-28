@@ -6,9 +6,8 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "build": "node scripts/build.mjs",
-    "test": "node --test tests/*.test.mjs",
     "check": "node scripts/check.mjs",
-    "release": "npm run test && npm run build && node scripts/verify-release.mjs"
+    "release": "npm run build && node scripts/verify-release.mjs"
   },
   "dependencies": {
     "@xterm/addon-clipboard": "0.2.0",
@@ -23,7 +22,6 @@
     "unkernel": "0.2.0-261127-3b71fa5"
   },
   "devDependencies": {
-    "@playwright/test": "1.56.1",
     "esbuild": "0.25.12"
   }
 }

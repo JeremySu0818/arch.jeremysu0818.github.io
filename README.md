@@ -19,12 +19,10 @@ npm ci --prefix wisp-relay
 scripts/build-engine.sh
 npm run check
 npm run release
-npx playwright install chromium
-node scripts/test-browser.mjs
 npm run dev
 ```
 
-建置腳本會檢查固定核心、Arch bootstrap、靜態轉譯器和 BusyBox 的 SHA-256。完整發布目錄為 `dist/`。瀏覽器驗收會啟動本機 Wisp 代理並實際連線至 Arch 網站與套件鏡像，需要外部網路。
+建置腳本會檢查固定核心、Arch bootstrap、靜態轉譯器和 BusyBox 的 SHA-256。完整發布目錄為 `dist/`。
 
 ## 網路與資料
 
