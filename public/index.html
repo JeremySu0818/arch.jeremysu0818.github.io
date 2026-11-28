@@ -1,8 +1,74 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><meta name="theme-color" content="#101718"><meta name="description" content="在瀏覽器本機執行 Arch Linux x86-64，使用 OPFS 儲存自己的 Linux 磁碟。"><link rel="apple-touch-icon" href="./icons/arch-192.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icons/arch.svg" type="image/svg+xml"><link rel="stylesheet" href="./app.css"><title>Arch / Browser</title></head>
-<body><header><a class="brand" href="./"><img src="./icons/arch.svg" alt="" width="28" height="28">arch<span>/ browser</span></a><div class="header-right"><span id="connection">檢查連線</span><button id="install" hidden>安裝應用程式</button><button id="help">使用說明</button></div></header>
-<main><aside><div class="eyebrow">YOUR LOCAL MACHINE</div><h1>Linux，<br>就在這裡。</h1><p class="intro">完整 x86-64 系統，在你的瀏覽器執行。運算與磁碟留在裝置上。</p><section class="card"><div class="section-title"><h2>環境</h2><span class="tag">ARCH LINUX</span></div><label for="disk">本機磁碟</label><select id="disk" aria-label="選擇本機磁碟"></select><label for="memory">記憶體</label><select id="memory"><option value="512">512 MiB</option><option value="1024" selected>1024 MiB</option><option value="1536">1536 MiB</option></select><label for="proxy">網路代理 WebSocket 網址</label><input id="proxy" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="wss://你的代理主機/"><p class="hint">留空即使用離線網路設定。連線時只有網路封包經過你指定的代理。</p><button class="primary" id="boot" disabled>啟動 Arch Linux <span>↗</span></button><button id="power" disabled>送出關機指令</button></section>
-<section class="card"><h2>磁碟管理</h2><div class="button-grid"><button id="create">建立 Arch 磁碟</button><button id="import">匯入 .raw / .raw.gz</button><button id="export">匯出磁碟</button><button id="resize">擴充容量</button></div><button class="danger" id="delete">刪除所選磁碟</button><input id="file" type="file" accept=".raw,.img,.gz" hidden><div class="storage"><span>裝置儲存空間</span><span id="usage">—</span></div><meter id="quota" min="0" max="1" value="0" aria-label="儲存空間用量"></meter><button class="text-button" id="persist">要求保留本機資料</button></section><p class="privacy">本機運算 · 本機儲存<br><span>清除網站資料會刪除磁碟，請定期匯出備份。</span></p></aside>
-<section class="workspace"><div class="terminal-bar"><div><span class="dot" id="dot"></span><strong>Console</strong><span class="terminal-label">x86-64 / ttyS0</span></div><div><button id="fullscreen" aria-label="終端機全螢幕">⛶</button><button id="focus">鍵盤</button></div></div><div id="terminal" aria-label="Arch Linux 序列終端機"></div><div class="mobile-keys" aria-label="終端機特殊按鍵"><button data-key="Escape">Esc</button><button data-key="Tab">Tab</button><button id="ctrl" aria-pressed="false">Ctrl</button><button data-key="ArrowUp">↑</button><button data-key="ArrowDown">↓</button><button data-key="ArrowLeft">←</button><button data-key="ArrowRight">→</button><button data-key="PageUp">PgUp</button><button data-key="PageDown">PgDn</button></div><div class="statusbar"><span id="status" role="status" aria-live="polite">正在檢查執行環境…</span><span id="elapsed">未啟動</span></div><div class="details"><div><span class="eyebrow">01 / COMPUTE</span><h3>真正的 Linux 核心</h3><p>QEMU Wasm 模擬 x86-64，原生執行 Linux 核心與 Arch 套件。</p></div><div><span class="eyebrow">02 / STORAGE</span><h3>你的磁碟，你的裝置</h3><p>OPFS 直接讀寫；關機後可匯出整顆磁碟，或再次開機繼續使用。</p></div><div><span class="eyebrow">03 / PACKAGES</span><h3>照你的習慣工作</h3><p>pacman 管理官方套件，git 與 makepkg 建置 AUR；網路需連接代理。</p></div></div></section></main>
-<dialog id="help-dialog"><form method="dialog"><button class="close" aria-label="關閉說明">✕</button></form><div class="eyebrow">ARCH / BROWSER</div><h2>開始使用</h2><ol><li>建立 Arch 磁碟，等待映像下載與校驗完成。首次使用需至少 4 GiB 本機空間。</li><li>需要網路時，輸入自己的 c2w-net WSS 代理網址，再啟動環境。代理不提供 Linux 運算或磁碟儲存。</li><li>登入帳號為 <code>arch</code>，sudo 免密碼。使用 <code>sudo pacman -Syu</code> 更新套件。</li><li>AUR：<code>git clone https://aur.archlinux.org/套件名稱.git</code>，進入目錄檢查 PKGBUILD，再執行 <code>makepkg -si</code>。</li><li>執行 <code>sudo systemctl poweroff</code>，等候環境結束後，再匯出或調整磁碟。</li></ol><h3>離線與行動裝置</h3><p>首次啟動前會驗證並快取引擎與開機檔案。完成後可離線啟動既有磁碟；pacman、AUR 與外部連線仍需要網路。手機可使用鍵盤列與系統輸入法。此完整系統模擬器需要大量記憶體，裝置若無法配置 Wasm 記憶體會顯示錯誤。</p><h3>磁碟匯入</h3><p>支援未分割的 ext4 raw 映像或 gzip 壓縮檔，需為相容的 Arch x86-64 根檔案系統。自行匯入的映像需具備對應核心模組與序列主控台設定；不會自動改寫內容。</p><p><a href="https://github.com/JeremySu0818/arch.jeremysu0818.github.io" target="_blank" rel="noopener">原始碼與部署文件 ↗</a></p></dialog>
-<script type="module" src="./app.js"></script></body></html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+  <meta name="theme-color" content="#101516">
+  <link rel="apple-touch-icon" href="./icons/arch-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/arch.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./app.css">
+  <title>Arch Linux 終端機</title>
+</head>
+<body>
+  <main class="workspace">
+    <header>
+      <h1><span id="dot" aria-hidden="true"></span>Arch Linux <small>x86-64</small></h1>
+      <nav aria-label="工作階段">
+        <button id="boot" disabled>啟動</button>
+        <button id="power" disabled>關機</button>
+        <button id="help" aria-haspopup="dialog">設定</button>
+        <button id="fullscreen" aria-label="切換全螢幕" title="切換全螢幕">⛶</button>
+      </nav>
+    </header>
+    <section id="terminal" aria-label="Linux 終端機"></section>
+    <div class="mobile-keys" role="group" aria-label="終端機特殊按鍵">
+      <button id="focus">鍵盤</button><button data-key="Escape">Esc</button>
+      <button data-key="Tab">Tab</button><button id="ctrl" aria-pressed="false">Ctrl</button>
+      <button data-key="ArrowLeft" aria-label="向左">←</button><button data-key="ArrowDown" aria-label="向下">↓</button>
+      <button data-key="ArrowUp" aria-label="向上">↑</button><button data-key="ArrowRight" aria-label="向右">→</button>
+    </div>
+    <footer>
+      <span id="status" role="status">正在檢查執行環境…</span>
+      <span id="elapsed">未啟動</span>
+    </footer>
+    <dialog id="help-dialog" aria-labelledby="settings-title">
+      <form method="dialog" class="dialog-title">
+        <h2 id="settings-title">終端機設定</h2>
+        <button aria-label="關閉設定">關閉</button>
+      </form>
+      <div class="settings-content">
+        <fieldset>
+          <legend>執行環境</legend>
+          <label for="disk">本機磁碟</label>
+          <select id="disk"></select>
+          <label for="memory">記憶體</label>
+          <select id="memory">
+            <option value="512">512 MiB</option><option value="1024" selected>1024 MiB</option><option value="1536">1536 MiB</option>
+          </select>
+          <label for="proxy">Wisp 網路代理</label>
+          <input id="proxy" type="url" inputmode="url" autocomplete="off" spellcheck="false" aria-describedby="network-hint">
+          <p id="network-hint"><span id="connection"></span>。輸入 WSS 網址以連線，留空則離線啟動。</p>
+        </fieldset>
+        <fieldset>
+          <legend>磁碟管理</legend>
+          <div class="disk-actions">
+            <button id="create">建立磁碟</button>
+            <button id="import">匯入磁碟</button>
+            <button id="export">匯出磁碟</button>
+            <button id="resize">擴充容量</button>
+            <button id="delete">刪除磁碟</button>
+          </div>
+          <input id="file" type="file" hidden accept=".raw,.img,.gz">
+          <label for="quota">儲存空間 <output id="usage">—</output></label>
+          <meter id="quota" min="0" max="1" value="0"></meter>
+          <button id="persist">要求保留本機資料</button>
+        </fieldset>
+        <button id="install" hidden>安裝應用程式</button>
+        <output id="settings-status"></output>
+      </div>
+    </dialog>
+  </main>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

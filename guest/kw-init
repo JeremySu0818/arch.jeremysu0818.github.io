@@ -1,0 +1,42 @@
+#!/run/kw-lower/bin/busybox sh
+# PID 1 runs in the kernel's native userspace ABI. Arch keeps its own /bin,
+# dynamic loader and package database below /arch.
+export PATH=/run/kw-lower/bin
+shutdown() {
+    export PATH=/run/kw-lower/bin
+    for mp in /arch/tmp /arch/run /arch/sys /arch/proc /arch/dev; do
+        if mountpoint -q "$mp"; then
+            umount "$mp" 2>/dev/null || umount -l "$mp" 2>/dev/null || true
+        fi
+    done
+    /usr/lib/kw/shutdown
+    exec busybox poweroff -f
+}
+abort() {
+    echo "arch-init: $*" >&2
+    shutdown
+}
+grep -qx 'upper=data' /run/kw-base || abort 'a writable kwdata overlay is required'
+/usr/lib/kw/rc || abort 'unable to initialize kernel filesystems'
+fmt=/proc/sys/fs/binfmt_misc
+mountpoint -q "$fmt" || mount -t binfmt_misc binfmt_misc "$fmt" || abort 'unable to mount binfmt_misc'
+magic='\x7fELF\x02\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x02\x00\x3e\x00'
+mask='\xff\xff\xff\xff\xff\xfe\xfe\x00\xff\xff\xff\xff\xff\xff\xff\xff\xfe\xff\xff\xff'
+printf '%s' ":arch-x86_64:M::$magic:$mask:/usr/local/libexec/qemu-x86_64:F" > "$fmt/register" || true
+[ -e "$fmt/arch-x86_64" ] || abort 'unable to register x86-64 translator'
+for fs in dev proc sys; do
+    mount -o rbind "/$fs" "/arch/$fs" || abort "mount /$fs failed"
+done
+mount -t tmpfs -o nosuid,nodev,mode=755 tmpfs /arch/run || abort 'mount /run failed'
+mount -t tmpfs -o nosuid,nodev,mode=1777 tmpfs /arch/tmp || abort 'mount /tmp failed'
+/usr/lib/kw/net || abort 'network initialization failed'
+if [ -s /etc/resolv.conf ]; then
+    cp /etc/resolv.conf /arch/etc/resolv.conf || abort 'unable to set DNS servers'
+fi
+trap shutdown USR1 TERM
+export TERM=xterm-256color HOME=/root USER=root LOGNAME=root LANG=C.UTF-8
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/bin
+/run/kw-lower/bin/setsid -c /run/kw-lower/bin/chroot /arch /bin/bash --login -i </dev/hvc0 >/dev/hvc0 2>&1 &
+wait "$!"
+export PATH=/run/kw-lower/bin
+shutdown

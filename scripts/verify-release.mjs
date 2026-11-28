@@ -1,8 +1,8 @@
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 const manifest=JSON.parse(await readFile('dist/runtime/manifest.json','utf8'));
-const required=['qemu.mjs','qemu-system-x86_64.wasm','qemu-system-x86_64.worker.js','bzImage','initramfs.img','bios-256k.bin','vgabios-stdvga.bin','kvmvapic.bin','linuxboot_dma.bin','efi-virtio.rom','arch.raw.gz'];
-if(manifest.arch!=='x86_64'||manifest.schema!==1)throw new Error('Invalid runtime manifest');
+const required=['unkernel.wasm','arch.erofs','data.kwsparse.gz'];
+if(manifest.arch!=='x86_64'||manifest.schema!==2)throw new Error('Invalid runtime manifest');
 let total=0;
 for(const name of required){
  const entry=manifest.files.find(f=>f.name===name);if(!entry)throw new Error(`Missing runtime ${name}`);

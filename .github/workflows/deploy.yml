@@ -25,23 +25,21 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - name: Install dependencies
         run: npm ci
       - name: Check source and test
         run: npm run check && npm test
-      - name: Free space for native image and Wasm toolchain
-        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+      - name: Install image tools
+        run: sudo apt-get update && sudo apt-get install -y autoconf automake libtool pkg-config libzstd-dev liblz4-dev uuid-dev fakeroot zstd gnupg e2fsprogs
       - name: Restore runtime artifacts
         id: runtime
         uses: actions/cache/restore@v4
         with:
-          path: artifacts/runtime
-          key: arch-x86-64-${{ runner.os }}-${{ hashFiles('engine/**', 'guest/**', 'scripts/build-engine.sh', 'scripts/manifest.mjs') }}
-      - name: Build QEMU Wasm and native Arch image
+          path: artifacts/native
+          key: arch-x86-64-v2-${{ runner.os }}-${{ hashFiles('guest/**', 'scripts/build-engine.sh', 'scripts/manifest.mjs') }}
+      - name: Build Arch userland for the Wasm Linux kernel
         if: steps.runtime.outputs.cache-hit != 'true'
         run: scripts/build-engine.sh
       - name: Build and verify complete release
@@ -50,15 +48,11 @@ jobs:
         if: steps.runtime.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
-          path: artifacts/runtime
+          path: artifacts/native
           key: ${{ steps.runtime.outputs.cache-primary-key }}
       - name: Install browser
         run: npx playwright install --with-deps chromium
-      - name: Setup Go for network relay validation
-        uses: actions/setup-go@v5
-        with:
-          go-version-file: proxy/go.mod
-          cache-dependency-path: proxy/go.sum
+      - run: npm ci --prefix proxy
       - name: Browser and network validation
         run: node scripts/test-browser.mjs
       - name: Configure Pages

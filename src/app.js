@@ -1,16 +1,19 @@
 import {Terminal} from '@xterm/xterm';
 import {FitAddon} from '@xterm/addon-fit';
-import {openpty} from 'xterm-pty';
-import {disks, importDisk, exportDisk, removeDisk, resizeDisk, exclusive} from './storage.js';
+import {diskDirectory, createDisk, disks, importDisk, exportDisk, removeDisk, resizeDisk, exclusive} from './storage.js';
 import {loadManifest,cacheRuntime} from './runtime.js';
 import './style.css';
 const $ = id => document.getElementById(id);
-const term = new Terminal({cursorBlink:true,convertEol:true,fontSize:13,fontFamily:'"SFMono-Regular",Consolas,"Liberation Mono",monospace',scrollback:5000,theme:{background:'#0b1112',foreground:'#d6e5de',cursor:'#a5dfbf',selectionBackground:'#3b6556',green:'#a5dfbf'}});
+const term = new Terminal({cursorBlink:true,convertEol:false,fontSize:13,fontFamily:'"SFMono-Regular",Consolas,"Liberation Mono",monospace',scrollback:5000,theme:{background:'#0b1112',foreground:'#d6e5de',cursor:'#a5dfbf',selectionBackground:'#3b6556',green:'#a5dfbf'}});
 const fit = new FitAddon(); term.loadAddon(fit); term.open($('terminal'));
-const {master,slave} = openpty(); term.loadAddon(master);
+
 new ResizeObserver(()=>{try { fit.fit(); } catch { /* Terminal has no dimensions while hidden. */ }}).observe($('terminal'));
-let list=[], manifest, running=false, busy=false, releaseVM, moduleInstance, started, ctrl=false;
-const status = message => { $('status').textContent=message; };
+let list=[], manifest, running=false, busy=false, worker, started, ctrl=false;
+const status = message => { $('status').textContent=message; $('settings-status').textContent=message; };
+term.onData(text => worker?.postMessage({type:'input', text}));
+term.onBinary(value => worker?.postMessage({type:'input', text:Uint8Array.from(value, ch=>ch.charCodeAt(0))}));
+term.onResize(({cols,rows}) => worker?.postMessage({type:'resize', cols, rows}));
+
 const fail = error => { console.error(error); status(error.message || String(error)); term.writeln(`\r\n\x1b[31m${String(error.message || error).replace(/[\x00-\x1f\x7f]/g,' ')}\x1b[0m`); };
 function update() {
   for (const id of ['create','import','export','resize','delete','disk','memory','proxy']) $(id).disabled=busy || running;
@@ -39,13 +42,10 @@ action('create',async()=>{
   if (!manifest) throw new Error('需要有效的 Arch 執行環境清單才能建立磁碟。');
   const name=prompt('為本機環境命名','Arch Linux'); if (!name?.trim()) return;
   const {quota,usage}=await navigator.storage.estimate();
-  if (quota-usage < manifest.diskBytes) throw new Error('可用儲存配額不足 4 GiB。請釋放空間後重試。');
+  if (quota-usage < manifest.diskBytes) throw new Error('可用配額不足以建立資料磁碟。');
   await navigator.storage.persist();
-  await cacheRuntime(manifest,status);
-  const asset=manifest.files.find(f=>f.name==='arch.raw.gz');
-  const response=await fetch('./runtime/arch.raw.gz');
-  if(!response.ok) throw new Error(`映像下載失敗：${response.status}`);
-  const disk=await importDisk(response.body,{name:name.trim(),expectedHash:asset.sha256,expectedBytes:manifest.diskBytes,gzip:true,progress});
+  const assets = await cacheRuntime(manifest, status);
+  const disk = await createDisk(await assets['data.kwsparse.gz'].getFile(), name.trim(), manifest.diskBytes);
   await refresh(); $('disk').value=disk.id;
   status('本機磁碟已建立，開機檔案已完成離線快取。');
 });
@@ -60,38 +60,49 @@ action('export',async()=>{await exportDisk(selected()); status('已啟動本機�
 action('delete',async()=>{const d=selected(); if(confirm(`永久刪除「${d.name}」？此操作無法復原。`)){await removeDisk(d); status('本機磁碟已刪除。');}});
 action('resize',async()=>{const d=selected(); const input=prompt('新磁碟容量（GiB，只能擴充；下次開機會擴充 ext4 檔案系統）',String(Math.ceil(d.bytes/1024**3)+2)); if(input===null)return; const size=Number(input)*1024**3; const {usage,quota}=await navigator.storage.estimate(); if(size-d.bytes>quota-usage)throw new Error('可用儲存配額不足。'); await resizeDisk(d,size); status('磁碟已擴充。');});
 action('persist',async()=>{status(await navigator.storage.persist()?'瀏覽器已允許保留網站資料。請仍定期匯出備份。':'瀏覽器未授予持久儲存權限，請定期匯出備份。');});
-$('proxy').value=localStorage.getItem('arch-proxy')||'';
+$('proxy').value=localStorage.getItem('arch-wisp')||'';
 $('memory').value=localStorage.getItem('arch-memory')||'1024';
 action('boot',async()=>{
   const d=selected(), proxy=$('proxy').value.trim();
   if(proxy){const u=new URL(proxy); if(u.protocol!=='wss:' && !(['localhost','127.0.0.1','[::1]'].includes(location.hostname) && u.protocol==='ws:'))throw new Error('請使用安全的 wss:// 網路代理。'); if(u.username||u.password)throw new Error('代理網址不可包含使用者密碼。');}
-  localStorage.setItem('arch-proxy',proxy); localStorage.setItem('arch-memory',$('memory').value);
-  await cacheRuntime(manifest,status);
-  // Keep the cross-tab lock held until QEMU actually exits, not just until its factory resolves.
-  let acquired, rejectAcquire;
-  const ready=new Promise((resolve,reject)=>{acquired=resolve; rejectAcquire=reject;});
-  exclusive(d.id,()=>new Promise(async resolve=>{
-    releaseVM=resolve;
-    running=true; started=performance.now(); update();
-    const end=code=>{running=false; moduleInstance=null; releaseVM?.(); releaseVM=null; status(`環境已結束（${code}），現在可管理磁碟。`); update();};
+  localStorage.setItem('arch-wisp',proxy); localStorage.setItem('arch-memory',$('memory').value);
+  const assets = await cacheRuntime(manifest, status);
+  await exclusive(d.id, async () => {
+    const disk = await (await diskDirectory()).getFileHandle(d.file);
+    worker = new Worker(new URL('./kernel-worker.js', location.href), {type:'module'});
+    started = performance.now();
+    running = true;
+    update();
+    term.reset();
+    status(`正在啟動 ${d.name}`);
     try {
-      const {default:init}=await import(/* @vite-ignore */new URL('./runtime/qemu.mjs',location.href).href);
-      const args=['-nographic','-m',`${$('memory').value}M`,'-accel','tcg,tb-size=128,thread=multi','-smp','1','-cpu','max','-L','/pack','-drive',`if=virtio,format=raw,file=opfs:${d.file},cache=writeback`,'-kernel','/pack/bzImage','-initrd','/pack/initramfs.img','-append',`console=ttyS0,115200n8 root=/dev/vda rw rootwait random.trust_cpu=on`];
-      if(proxy)args.push('-netdev','socket,id=net0,connect=localhost:8888','-device','virtio-net-pci,netdev=net0,mac=02:00:00:00:00:01'); else args.push('-nic','none');
-      const packNames=['bzImage','initramfs.img','bios-256k.bin','vgabios-stdvga.bin','kvmvapic.bin','linuxboot_dma.bin','efi-virtio.rom'];
-      const pack=await Promise.all(packNames.map(async name=>{const res=await fetch(new URL(`./runtime/${name}`,location.href));if(!res.ok)throw new Error(`開機資產載入失敗：${name}`);return [name,new Uint8Array(await res.arrayBuffer())];}));
-      const config={preRun:[mod=>{mod.FS.mkdir('/pack');for(const [name,data]of pack)mod.FS.writeFile(`/pack/${name}`,data,{canOwn:true});}],arguments:args,pty:slave,mainScriptUrlOrBlob:new URL('./runtime/qemu.mjs',location.href).href,locateFile:path=>new URL(`./runtime/${path}`,location.href).href,print:line=>term.writeln(line),printErr:line=>term.writeln(line),onExit:code=>end(code),onAbort:reason=>{end('abort'); fail(new Error(`引擎中止：${reason}。重新載入頁面後可檢查磁碟。`));},onRuntimeInitialized(){
-        const old=config.TTY.stream_ops.poll;
-        config.TTY.stream_ops.poll=function(stream,timeout){if(!slave.readable)return(slave.writable?4:0);return old.call(this,stream,timeout);};
-      }};
-      if(proxy) config.websocket={url:proxy};
-      term.clear(); status(`正在啟動 ${d.name} · ${proxy?'已設定代理':'離線網路設定'}`);
-      moduleInstance=await init(config); acquired(); term.focus();
-    } catch(e) {end('error'); rejectAcquire(e);}
-  })).catch(rejectAcquire);
-  await ready;
+      await new Promise((resolve, reject) => {
+        worker.onmessage = ({data}) => {
+          switch (data.type) {
+            case 'output': term.write(data.bytes); break;
+            case 'started': status(`${d.name} · 執行中`); term.focus(); break;
+            case 'error': reject(new Error(data.message)); break;
+            case 'exit':
+              if (data.code !== 0) reject(new Error(`核心已停止（${data.code}）${data.reason}`));
+              else { status('環境已結束，現在可管理磁碟。'); resolve(); }
+              break;
+          }
+        };
+        worker.onerror = event => reject(new Error(event.message || '核心 Worker 中止。'));
+        worker.onmessageerror = () => reject(new Error('核心 Worker 訊息無法解析。'));
+        worker.postMessage({type:'boot', assets, disk, memoryMiB:Number($('memory').value),
+          proxy, cols:term.cols, rows:term.rows});
+      });
+    } finally {
+      worker.terminate();
+      worker = null;
+      running = false;
+      $('elapsed').textContent = '已停止';
+      update();
+    }
+  });
 });
-$('power').onclick=()=>{if(running&&confirm('將在終端機送出 sudo systemctl poweroff。請先儲存工作並回到 shell。'))term.input('\x03sudo systemctl poweroff\r',true);};
+$('power').onclick=()=>{if(running&&confirm('儲存工作並回到登入 shell 後，按確定以 exit 正常關機。'))term.input('\x03exit\r',true);};
 $('focus').onclick=()=>term.focus();
 $('fullscreen').onclick=async()=>{try {if(document.fullscreenElement)await document.exitFullscreen();else await document.querySelector('.workspace').requestFullscreen();}catch(e){fail(e);}};
 $('help').onclick=()=> $('help-dialog').showModal();
@@ -108,8 +119,6 @@ function connection(){ $('connection').textContent=navigator.onLine?'網路可�
 window.addEventListener('online',connection); window.addEventListener('offline',connection); connection();
 setInterval(()=>{if(running){const seconds=Math.floor((performance.now()-started)/1000);$('elapsed').textContent=`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')} 執行中`;}},1000);
 async function start(){
-  term.writeln('\x1b[38;2;165;223;191mARCH / BROWSER\x1b[0m\r\n');
-  term.writeln('Client-side x86-64 Linux · OPFS local disk\r\n');
   if(!isSecureContext||!navigator.storage?.getDirectory||!navigator.locks||!window.WebAssembly)throw new Error('此環境需要 HTTPS、WebAssembly、Web Locks 與 OPFS 支援。');
   if(!('serviceWorker'in navigator))throw new Error('瀏覽器未提供 Service Worker，無法建立離線與隔離環境。');
   await navigator.serviceWorker.register('./sw.js',{scope:'./'});
@@ -120,7 +129,10 @@ async function start(){
     location.reload();return;
   }
   if(!crossOriginIsolated)throw new Error('跨來源隔離尚未啟用，無法配置 SharedArrayBuffer。請關閉同網域舊分頁後重新開啟。');
+  if (typeof WebAssembly.Suspending !== 'function' || typeof WebAssembly.promising !== 'function') throw new Error('此瀏覽器缺少 WebAssembly JSPI，無法啟動核心。');
   await refresh();manifest=await loadManifest();status('準備就緒。選擇或建立本機磁碟。');
-  term.writeln('建立或選擇左側磁碟，再啟動 Arch Linux。\r\n使用說明提供 pacman、AUR、備份與離線操作資訊。');
+  if (!list.length) term.writeln('請在「設定」建立資料磁碟，再啟動 Arch Linux。');
 }
 start().catch(fail).finally(update);
+
+export {term as terminal};

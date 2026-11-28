@@ -1,5 +1,6 @@
+import {readKwsparse} from 'unkernel/web';
 import { createSHA256 } from 'hash-wasm';
-export const diskDirectory = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('arch-disks', {create:true});
+export const diskDirectory = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('arch-native-disks', {create:true});
 export async function disks() {
   const dir = await diskDirectory(), result = [];
   for await (const [name, entry] of dir.entries()) {
@@ -19,12 +20,57 @@ export async function exclusive(id, task) {
 export async function validateExt4(file) {
   if (file.size < 2048) throw new Error('磁碟過小。');
   const view = new DataView(await file.slice(1024,2048).arrayBuffer());
+  if (file.size % 512 !== 0) throw new Error('ext4 映像大小必須對齊磁區。');
   if (view.getUint16(56,true) !== 0xef53) throw new Error('請匯入未分割的 ext4 raw 檔案系統映像。');
+  const label = new TextDecoder().decode(new Uint8Array(view.buffer, 120, 16)).replace(/\0.*$/, '');
+  if (label !== 'kwdata') throw new Error('需要卷標為 kwdata 的 ext4 資料磁碟。');
 }
+
+async function recordDisk(dir, id, filename, name) {
+  const metadata = {id, file:filename, name, created:new Date().toISOString()};
+  const handle = await dir.getFileHandle(id + '.json', {create:true});
+  const writer = await handle.createWritable();
+  try {
+    await writer.write(JSON.stringify(metadata));
+    await writer.close();
+  } catch (error) {
+    await writer.abort().catch(()=>{});
+    throw error;
+  }
+  return metadata;
+}
+
+export async function createDisk(template, name, expectedSize) {
+  const image = await readKwsparse(await template.arrayBuffer());
+  if (image.size !== expectedSize) throw new Error('磁碟範本容量與清單不符。');
+  const dir = await diskDirectory(), id = crypto.randomUUID(), filename = id + '.raw';
+  const handle = await dir.getFileHandle(filename, {create:true});
+  let writer;
+  try {
+    writer = await handle.createWritable();
+    await writer.truncate(image.size);
+    for (let i = 0; i < image.indices.length;) {
+      const start = i++;
+      while (i < image.indices.length && image.indices[i] === image.indices[i-1] + 1) i++;
+      await writer.write({type:'write', position:image.indices[start] * image.blockSize,
+        data:image.data.subarray(start * image.blockSize, i * image.blockSize)});
+    }
+    await writer.close();
+    writer = null;
+    await validateExt4(await handle.getFile());
+    return await recordDisk(dir, id, filename, name);
+  } catch (error) {
+    if (writer) await writer.abort().catch(()=>{});
+    await dir.removeEntry(id + '.json').catch(()=>{});
+    await dir.removeEntry(filename).catch(()=>{});
+    throw error;
+  }
+}
+
 export async function importDisk(source, {name, expectedHash, expectedBytes, gzip=false, progress=()=>{}}) {
   const dir = await diskDirectory(), id = crypto.randomUUID(), filename = `${id}.raw`;
   const handle = await dir.getFileHandle(filename, {create:true});
-  let writer, metaWriter;
+  let writer;
   try {
     writer = await handle.createWritable();
     const hash = await createSHA256(); hash.init();
@@ -55,13 +101,9 @@ export async function importDisk(source, {name, expectedHash, expectedBytes, gzi
     if (expectedBytes && written !== expectedBytes) throw new Error('映像下載不完整。');
     await writer.close(); writer = null;
     await validateExt4(await handle.getFile());
-    const metadata = {id,file:filename,name,created:new Date().toISOString()};
-    metaWriter = await (await dir.getFileHandle(`${id}.json`,{create:true})).createWritable();
-    await metaWriter.write(JSON.stringify(metadata)); await metaWriter.close(); metaWriter=null;
-    return metadata;
+    return await recordDisk(dir, id, filename, name);
   } catch (error) {
     if (writer) await writer.abort().catch(()=>{});
-    if (metaWriter) await metaWriter.abort().catch(()=>{});
     await dir.removeEntry(`${id}.json`).catch(()=>{});
     await dir.removeEntry(filename).catch(()=>{});
     throw error;

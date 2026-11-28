@@ -1,15 +1,28 @@
-import {test,expect} from '@playwright/test';
-test('shell activates isolation, provides accessible mobile controls and persists offline',async({page,context})=>{
- await page.goto('/');
- await page.waitForFunction(()=>navigator.serviceWorker.controller && crossOriginIsolated);
- await expect(page.getByRole('heading',{name:'Linux， 就在這裡。'})).toBeVisible();
- await page.getByRole('button',{name:'使用說明'}).click();
- await expect(page.getByRole('dialog')).toBeVisible();
- await page.getByRole('button',{name:'關閉說明'}).click();
- await page.setViewportSize({width:390,height:844});
- expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
- await expect(page.getByRole('button',{name:'Ctrl',exact:true})).toBeVisible();
- await context.setOffline(true);await page.reload();
- await expect(page.getByRole('button',{name:'使用說明'})).toBeVisible();
- expect(await page.evaluate(()=>crossOriginIsolated)).toBeTruthy();
+import {test, expect} from '@playwright/test';
+
+test('terminal fills the viewport and settings remain accessible offline', async ({page, context}) => {
+  await page.goto('/');
+  await page.waitForFunction(() => navigator.serviceWorker.controller && crossOriginIsolated);
+  const terminal = page.getByRole('region', {name: 'Linux 終端機'});
+  await expect(terminal).toBeVisible();
+  const desktop = await terminal.boundingBox();
+  expect(desktop.height).toBeGreaterThan(page.viewportSize().height * .8);
+
+  const settings = page.getByRole('button', {name: '設定', exact: true});
+  await settings.click();
+  const dialog = page.getByRole('dialog', {name: '終端機設定'});
+  await expect(dialog.getByLabel('本機磁碟', {exact: true})).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+
+  await page.setViewportSize({width: 390, height: 844});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await expect(page.getByRole('button', {name: 'Ctrl', exact: true})).toBeVisible();
+  await context.setOffline(true);
+  await page.reload();
+  await settings.click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', {name: '關閉設定'}).click();
+  await expect(terminal).toBeVisible();
+  expect(await page.evaluate(() => crossOriginIsolated)).toBeTruthy();
 });
