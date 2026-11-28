@@ -11,7 +11,7 @@ docker build --network=host -f guest/Dockerfile --output .build/guest .
 mkdir -p .build/pack
 cp .build/guest/bzImage .build/guest/initramfs.img .build/pack/
 cp .build/qemu/pc-bios/{bios-256k.bin,vgabios-stdvga.bin,kvmvapic.bin,linuxboot_dma.bin,efi-virtio.rom} .build/pack/
-docker run --rm --network=host -e BUILD_JOBS="${BUILD_JOBS:-4}" \
+docker run --rm --network=host -e BUILD_JOBS="${BUILD_JOBS:-$(nproc)}" \
  -v "$PWD:/project:ro" -v "$PWD/.build/qemu:/qemu" -v "$PWD/.build/pack:/pack:ro" \
  -v "$PWD/artifacts/runtime:/output" arch-qemu-toolchain bash /project/engine/build.sh
 cp .build/guest/arch.raw.gz artifacts/runtime/

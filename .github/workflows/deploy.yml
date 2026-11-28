@@ -44,14 +44,17 @@ jobs:
       - name: Build QEMU Wasm and native Arch image
         if: steps.runtime.outputs.cache-hit != 'true'
         run: scripts/build-engine.sh
-        env:
-          BUILD_JOBS: 4
       - name: Build and verify complete release
         run: npm run release
       - name: Install browser
         run: npx playwright install --with-deps chromium
-      - name: Browser validation
-        run: npx playwright test
+      - name: Setup Go for network relay validation
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: proxy/go.mod
+          cache-dependency-path: proxy/go.sum
+      - name: Browser and network validation
+        run: node scripts/test-browser.mjs
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact

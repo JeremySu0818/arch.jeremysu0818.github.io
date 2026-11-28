@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd /build
+export BUILD_JOBS="${BUILD_JOBS:-$(nproc)}"
+export EMCC_CORES="$BUILD_JOBS"
+export BINARYEN_CORES="$BUILD_JOBS"
 cp /project/engine/opfs.c /qemu/block/opfs.c
 sed -i "/'opfs.c',/d" /qemu/block/meson.build
 sed -i "/'null.c',/a\  'opfs.c'," /qemu/block/meson.build
@@ -9,7 +12,7 @@ emconfigure /qemu/configure --static --target-list=x86_64-softmmu --cpu=wasm32 -
   --without-default-features --enable-system --with-coroutine=fiber \
   --extra-cflags="$EXTRA_CFLAGS" --extra-cxxflags="$EXTRA_CFLAGS" \
   --extra-ldflags="-sEXPORTED_RUNTIME_METHODS=getTempRet0,setTempRet0,addFunction,removeFunction,TTY,FS -sEXIT_RUNTIME=1"
-emmake make -j "${BUILD_JOBS:-4}" qemu-system-x86_64
+emmake make -j "$BUILD_JOBS" qemu-system-x86_64
 mkdir -p /output
 cp qemu-system-x86_64 /output/qemu.mjs
 cp qemu-system-x86_64.{wasm,worker.js} /output/

@@ -34,7 +34,7 @@ RUN mkdir -p $TARGET
 FROM build-base AS zlib-emscripten-dev
 ARG ZLIB_VERSION
 RUN mkdir -p /zlib
-RUN curl -fLsS https://zlib.net/fossils/zlib-$ZLIB_VERSION.tar.gz | tar xzC /zlib --strip-components=1
+RUN curl --retry 3 -fLsS https://github.com/madler/zlib/releases/download/v$ZLIB_VERSION/zlib-$ZLIB_VERSION.tar.xz -o /zlib.tar.xz && echo '38ef96b8dfe510d42707d9c781877914792541133e1870841463bfa73f883e32  /zlib.tar.xz' | sha256sum -c - && tar xJC /zlib --strip-components=1 -f /zlib.tar.xz
 WORKDIR /zlib
 RUN emconfigure ./configure --prefix=$TARGET --static
 RUN make install
