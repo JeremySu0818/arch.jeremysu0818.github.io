@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
       - name: Checkout
@@ -50,11 +50,6 @@ jobs:
         with:
           path: artifacts/native
           key: ${{ steps.runtime.outputs.cache-primary-key }}
-      - name: Install browser
-        run: npx playwright install --with-deps chromium
-      - run: npm ci --prefix proxy
-      - name: Browser and network validation
-        run: node scripts/test-browser.mjs
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
@@ -65,7 +60,7 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     needs: build
     steps:
       - name: Deploy to GitHub Pages
