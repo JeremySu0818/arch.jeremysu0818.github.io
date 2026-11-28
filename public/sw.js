@@ -21,6 +21,7 @@ self.addEventListener('fetch',event=>{
   const request=event.request,url=new URL(request.url);
   if(request.method!=='GET'||url.origin!==self.location.origin)return;
   event.respondWith((async()=>{
+    if(request.cache==='no-cache')return isolated(await fetch(request));
     const runtime=await caches.open('arch-runtime-v1');
     if(url.pathname.endsWith('/runtime/manifest.json')) {
       try { return isolated(await fetch(request)); }

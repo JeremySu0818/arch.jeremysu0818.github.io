@@ -85,6 +85,7 @@ static int coroutine_fn opfs_write(BlockDriverState *bs, int64_t off, int64_t by
 static void opfs_close(BlockDriverState *bs) { disk_close(((OPFSState *)bs->opaque)->id); }
 static BlockDriver opfs_driver = {
     .format_name = "opfs", .protocol_name = "opfs", .instance_size = sizeof(OPFSState),
+    .bdrv_needs_filename = true,
     .bdrv_file_open = opfs_open, .bdrv_parse_filename = opfs_parse,
     .bdrv_co_getlength = opfs_length, .bdrv_co_preadv = opfs_read,
     .bdrv_co_pwritev = opfs_write, .bdrv_co_flush_to_disk = opfs_flush, .bdrv_close = opfs_close,

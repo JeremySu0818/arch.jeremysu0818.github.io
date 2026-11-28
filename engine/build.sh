@@ -17,3 +17,5 @@ mkdir -p /output
 cp qemu-system-x86_64 /output/qemu.mjs
 cp qemu-system-x86_64.{wasm,worker.js} /output/
 cp /pack/* /output/
+
+chmod 644 /output/*

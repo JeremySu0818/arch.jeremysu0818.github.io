@@ -34,12 +34,22 @@ export async function importDisk(source, {name, expectedHash, expectedBytes, gzi
     }}));
     const data = gzip ? hashed.pipeThrough(new DecompressionStream('gzip')) : hashed;
     const reader = data.getReader();
+    const batch = new Uint8Array(1024 * 1024);
+    let buffered = 0;
     try {
       for (;;) { const {value,done} = await reader.read(); if (done) break;
         written += value.byteLength;
         if (expectedBytes && written > expectedBytes) throw new Error('映像超過宣告大小。');
-        await writer.write(value); progress({received,written});
+        // Decompression emits small chunks; batch IPC writes without buffering the image.
+        for (let offset = 0; offset < value.byteLength;) {
+          const count = Math.min(batch.byteLength - buffered, value.byteLength - offset);
+          batch.set(value.subarray(offset, offset + count), buffered);
+          buffered += count; offset += count;
+          if (buffered === batch.byteLength) { await writer.write(batch); buffered = 0; }
+        }
+        progress({received,written});
       }
+    if (buffered) await writer.write(batch.subarray(0, buffered));
     } finally { await reader.cancel(); }
     if (expectedHash && hash.digest('hex') !== expectedHash) throw new Error('映像 SHA-256 校驗失敗，已捨棄下載。');
     if (expectedBytes && written !== expectedBytes) throw new Error('映像下載不完整。');
