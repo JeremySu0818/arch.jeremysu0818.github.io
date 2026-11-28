@@ -1,5 +1,5 @@
 import {test as base,expect,chromium} from '@playwright/test';
-import {mkdtemp,rm,writeFile} from 'node:fs/promises';
+import {mkdtemp,rm,writeFile,readFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 const test=base.extend({context:async({},use)=>{
  const profile=process.env.E2E_PROFILE || await mkdtemp(join(resolve('.build'),'browser-profile-'));
@@ -27,6 +27,9 @@ test('real x86-64 kernel, pacman, clean shutdown and offline OPFS reboot',async(
  await input.pressSequentially("uname -m; pacman -Q pacman; printf durable > ~/browser-persistence; sync",{delay:15});await input.press('Enter');
  await expect(rows).toContainText('x86_64',{timeout:60000});
  await expect(rows).toContainText(/pacman \d+\./,{timeout:60000});
+ const probe=Buffer.from(await readFile('tests/guest/integer.c')).toString('base64');
+ await input.pressSequentially(`printf '%s' '${probe}' | base64 -d > /tmp/cpu-check.c; gcc -O2 /tmp/cpu-check.c -o /tmp/cpu-check && /tmp/cpu-check`,{delay:1});await input.press('Enter');
+ await expect(rows).toContainText('integer-regression:passed',{timeout:60000});
 
  if(process.env.E2E_PROXY){
   await input.pressSequentially('curl --fail --retry 5 https://archlinux.org/robots.txt',{delay:10});await input.press('Enter');

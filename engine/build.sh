@@ -4,6 +4,9 @@ cd /build
 export BUILD_JOBS="${BUILD_JOBS:-$(nproc)}"
 export EMCC_CORES="$BUILD_JOBS"
 export BINARYEN_CORES="$BUILD_JOBS"
+for patch in /project/engine/patches/*.patch; do
+  if ! git -C /qemu apply --reverse --check "$patch" 2>/dev/null; then git -C /qemu apply "$patch"; fi
+done
 cp /project/engine/opfs.c /qemu/block/opfs.c
 sed -i "/'opfs.c',/d" /qemu/block/meson.build
 sed -i "/'null.c',/a\  'opfs.c'," /qemu/block/meson.build

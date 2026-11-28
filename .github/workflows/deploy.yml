@@ -37,7 +37,7 @@ jobs:
         uses: docker/setup-buildx-action@v3
       - name: Restore runtime artifacts
         id: runtime
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: artifacts/runtime
           key: arch-x86-64-${{ runner.os }}-${{ hashFiles('engine/**', 'guest/**', 'scripts/build-engine.sh', 'scripts/manifest.mjs') }}
@@ -46,6 +46,12 @@ jobs:
         run: scripts/build-engine.sh
       - name: Build and verify complete release
         run: npm run release
+      - name: Cache verified runtime artifacts
+        if: steps.runtime.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: artifacts/runtime
+          key: ${{ steps.runtime.outputs.cache-primary-key }}
       - name: Install browser
         run: npx playwright install --with-deps chromium
       - name: Setup Go for network relay validation
