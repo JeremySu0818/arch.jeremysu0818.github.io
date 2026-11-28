@@ -1,11 +1,11 @@
-import {Terminal} from '@xterm/xterm';
-import {FitAddon} from '@xterm/addon-fit';
-import {WebglAddon} from '@xterm/addon-webgl';
-import {ImageAddon} from '@xterm/addon-image';
-import {Unicode11Addon} from '@xterm/addon-unicode11';
-import {ClipboardAddon} from '@xterm/addon-clipboard';
-import {SearchAddon} from '@xterm/addon-search';
-import {WebLinksAddon} from '@xterm/addon-web-links';
+import { Terminal } from '@xterm/xterm';
+import { FitAddon } from '@xterm/addon-fit';
+import { WebglAddon } from '@xterm/addon-webgl';
+import { ImageAddon } from '@xterm/addon-image';
+import { Unicode11Addon } from '@xterm/addon-unicode11';
+import { ClipboardAddon } from '@xterm/addon-clipboard';
+import { SearchAddon } from '@xterm/addon-search';
+import { WebLinksAddon } from '@xterm/addon-web-links';
 
 const FONT_SIZE_KEY = 'arch-font-size';
 const DEFAULT_FONT_SIZE = 14;
@@ -51,12 +51,23 @@ const SPECIAL_KEYS = {
 
 function savedFontSize() {
   const value = Number(localStorage.getItem(FONT_SIZE_KEY));
-  return Number.isInteger(value) && value >= MIN_FONT_SIZE && value <= MAX_FONT_SIZE
+  return Number.isInteger(value) &&
+    value >= MIN_FONT_SIZE &&
+    value <= MAX_FONT_SIZE
     ? value
     : DEFAULT_FONT_SIZE;
 }
 
-export function createTerminal({container, menu, searchBar, ctrlButton, focusButton, keyButtons, onStatus, onTitle}) {
+export function createTerminal({
+  container,
+  menu,
+  searchBar,
+  ctrlButton,
+  focusButton,
+  keyButtons,
+  onStatus,
+  onTitle,
+}) {
   const term = new Terminal({
     allowProposedApi: true,
     cursorBlink: true,
@@ -64,7 +75,8 @@ export function createTerminal({container, menu, searchBar, ctrlButton, focusBut
     cursorInactiveStyle: 'outline',
     convertEol: false,
     fontSize: savedFontSize(),
-    fontFamily: '"DejaVu Sans Mono", "Liberation Mono", "Noto Sans Mono CJK TC", "Ubuntu Mono", Consolas, ui-monospace, monospace',
+    fontFamily:
+      '"DejaVu Sans Mono", "Liberation Mono", "Noto Sans Mono CJK TC", "Ubuntu Mono", Consolas, ui-monospace, monospace',
     scrollback: 5000,
     macOptionIsMeta: true,
     macOptionClickForcesSelection: true,
@@ -114,14 +126,15 @@ export function createTerminal({container, menu, searchBar, ctrlButton, focusBut
   }
 
   if (onTitle) {
-    term.onTitleChange(title => onTitle(title));
+    term.onTitleChange((title) => onTitle(title));
   }
-  term.parser.registerOscHandler(9, data => {
+  term.parser.registerOscHandler(9, (data) => {
     if (data && !data.startsWith('4;')) onStatus?.(data.slice(0, 120));
     return true;
   });
-  term.parser.registerOscHandler(777, data => {
-    if (data.startsWith('notify;')) onStatus?.(data.slice(7).replace(/;/g, ': ').slice(0, 120));
+  term.parser.registerOscHandler(777, (data) => {
+    if (data.startsWith('notify;'))
+      onStatus?.(data.slice(7).replace(/;/g, ': ').slice(0, 120));
     return true;
   });
 
@@ -218,7 +231,7 @@ export function createTerminal({container, menu, searchBar, ctrlButton, focusBut
     return term.modes.mouseTrackingMode !== 'none';
   }
 
-  function closeContextMenu({refocus = false} = {}) {
+  function closeContextMenu({ refocus = false } = {}) {
     if (!menu || menu.hidden) return;
     menu.hidden = true;
     if (refocus) term.focus();
@@ -233,8 +246,14 @@ export function createTerminal({container, menu, searchBar, ctrlButton, focusBut
     menu.style.left = '0px';
     menu.style.top = '0px';
     const rect = menu.getBoundingClientRect();
-    const x = Math.max(4, Math.min(clientX, window.innerWidth - rect.width - 4));
-    const y = Math.max(4, Math.min(clientY, window.innerHeight - rect.height - 4));
+    const x = Math.max(
+      4,
+      Math.min(clientX, window.innerWidth - rect.width - 4),
+    );
+    const y = Math.max(
+      4,
+      Math.min(clientY, window.innerHeight - rect.height - 4),
+    );
     menu.style.left = `${x}px`;
     menu.style.top = `${y}px`;
 
@@ -243,7 +262,7 @@ export function createTerminal({container, menu, searchBar, ctrlButton, focusBut
   }
 
   // Click anywhere inside the terminal frame (including padding) to focus.
-  container.addEventListener('mousedown', event => {
+  container.addEventListener('mousedown', (event) => {
     if (event.target === container && event.button === 0) {
       event.preventDefault();
       term.focus();
@@ -251,14 +270,14 @@ export function createTerminal({container, menu, searchBar, ctrlButton, focusBut
   });
 
   // Middle-click paste (X11 primary selection or clipboard) when not captured by guest mouse tracking.
-  term.element?.addEventListener('mousedown', event => {
+  term.element?.addEventListener('mousedown', (event) => {
     closeContextMenu();
     if (event.button === 1 && (!isMouseTrackingActive() || event.shiftKey)) {
       event.preventDefault();
     }
   });
 
-  term.element?.addEventListener('auxclick', event => {
+  term.element?.addEventListener('auxclick', (event) => {
     if (event.button === 1 && (!isMouseTrackingActive() || event.shiftKey)) {
       event.preventDefault();
       event.stopPropagation();
@@ -267,7 +286,7 @@ export function createTerminal({container, menu, searchBar, ctrlButton, focusBut
   });
 
   // Right-click: pass through to guest TUI apps when mouse tracking is active; otherwise open GNU menu.
-  term.element?.addEventListener('contextmenu', event => {
+  term.element?.addEventListener('contextmenu', (event) => {
     event.preventDefault();
     event.stopPropagation();
     if (isMouseTrackingActive() && !event.shiftKey) return;
@@ -301,7 +320,7 @@ export function createTerminal({container, menu, searchBar, ctrlButton, focusBut
     if (searchInput.value) search.findNext(searchInput.value, searchOptions);
   }
 
-  function closeSearchBar({refocus = true} = {}) {
+  function closeSearchBar({ refocus = true } = {}) {
     if (!searchBar || searchBar.hidden) return;
     searchBar.hidden = true;
     search.clearDecorations();
@@ -314,32 +333,50 @@ export function createTerminal({container, menu, searchBar, ctrlButton, focusBut
       if (searchInput.value) search.findNext(searchInput.value, searchOptions);
       else search.clearDecorations();
     });
-    searchInput.addEventListener('keydown', event => {
+    searchInput.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        closeSearchBar({refocus: true});
+        closeSearchBar({ refocus: true });
       } else if (event.key === 'Enter') {
         event.preventDefault();
         if (!searchInput.value) return;
-        if (event.shiftKey) search.findPrevious(searchInput.value, {...searchOptions, incremental: false});
-        else search.findNext(searchInput.value, {...searchOptions, incremental: false});
+        if (event.shiftKey)
+          search.findPrevious(searchInput.value, {
+            ...searchOptions,
+            incremental: false,
+          });
+        else
+          search.findNext(searchInput.value, {
+            ...searchOptions,
+            incremental: false,
+          });
       }
     });
     searchPrev?.addEventListener('click', () => {
-      if (searchInput.value) search.findPrevious(searchInput.value, {...searchOptions, incremental: false});
+      if (searchInput.value)
+        search.findPrevious(searchInput.value, {
+          ...searchOptions,
+          incremental: false,
+        });
     });
     searchNext?.addEventListener('click', () => {
-      if (searchInput.value) search.findNext(searchInput.value, {...searchOptions, incremental: false});
+      if (searchInput.value)
+        search.findNext(searchInput.value, {
+          ...searchOptions,
+          incremental: false,
+        });
     });
-    searchClose?.addEventListener('click', () => closeSearchBar({refocus: true}));
+    searchClose?.addEventListener('click', () =>
+      closeSearchBar({ refocus: true }),
+    );
   }
 
   if (menu) {
-    menu.addEventListener('click', event => {
+    menu.addEventListener('click', (event) => {
       const item = event.target.closest('button[data-action]');
       if (!item || item.disabled) return;
       const actionName = item.dataset.action;
-      closeContextMenu({refocus: actionName !== 'search'});
+      closeContextMenu({ refocus: actionName !== 'search' });
       switch (actionName) {
         case 'copy':
           void copySelection();
@@ -359,13 +396,13 @@ export function createTerminal({container, menu, searchBar, ctrlButton, focusBut
       }
     });
 
-    menu.addEventListener('keydown', event => {
+    menu.addEventListener('keydown', (event) => {
       const items = [...menu.querySelectorAll('button:not(:disabled)')];
       if (!items.length) return;
       const index = items.indexOf(document.activeElement);
       if (event.key === 'Escape') {
         event.preventDefault();
-        closeContextMenu({refocus: true});
+        closeContextMenu({ refocus: true });
       } else if (event.key === 'ArrowDown') {
         event.preventDefault();
         items[(index + 1) % items.length].focus();
@@ -375,7 +412,7 @@ export function createTerminal({container, menu, searchBar, ctrlButton, focusBut
       }
     });
 
-    document.addEventListener('pointerdown', event => {
+    document.addEventListener('pointerdown', (event) => {
       if (!menu.hidden && !menu.contains(event.target)) {
         closeContextMenu();
       }
@@ -383,9 +420,10 @@ export function createTerminal({container, menu, searchBar, ctrlButton, focusBut
     window.addEventListener('blur', () => closeContextMenu());
   }
 
-  term.attachCustomKeyEventHandler(event => {
+  term.attachCustomKeyEventHandler((event) => {
     const keyLower = event.key.toLowerCase();
-    const isCtrlShift = event.ctrlKey && event.shiftKey && !event.altKey && !event.metaKey;
+    const isCtrlShift =
+      event.ctrlKey && event.shiftKey && !event.altKey && !event.metaKey;
 
     if (isCtrlShift) {
       if (event.code === 'KeyC' || keyLower === 'c') {
@@ -412,17 +450,24 @@ export function createTerminal({container, menu, searchBar, ctrlButton, focusBut
         if (event.type === 'keydown') openSearchBar();
         return false;
       }
-      if (event.code === 'KeyS' || keyLower === 's' || event.code === 'KeyB' || keyLower === 'b') {
+      if (
+        event.code === 'KeyS' ||
+        keyLower === 's' ||
+        event.code === 'KeyB' ||
+        keyLower === 'b'
+      ) {
         return false;
       }
       if (event.code === 'Equal' || event.key === '+' || event.key === '=') {
         event.preventDefault();
-        if (event.type === 'keydown') setFontSize((term.options.fontSize || DEFAULT_FONT_SIZE) + 1);
+        if (event.type === 'keydown')
+          setFontSize((term.options.fontSize || DEFAULT_FONT_SIZE) + 1);
         return false;
       }
       if (event.code === 'Minus' || event.key === '-' || event.key === '_') {
         event.preventDefault();
-        if (event.type === 'keydown') setFontSize((term.options.fontSize || DEFAULT_FONT_SIZE) - 1);
+        if (event.type === 'keydown')
+          setFontSize((term.options.fontSize || DEFAULT_FONT_SIZE) - 1);
         return false;
       }
       if (event.code === 'Digit0' || event.key === '0' || event.key === ')') {
@@ -432,19 +477,37 @@ export function createTerminal({container, menu, searchBar, ctrlButton, focusBut
       }
     }
 
-    if (event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey && event.key === 'Insert') {
+    if (
+      event.ctrlKey &&
+      !event.shiftKey &&
+      !event.altKey &&
+      !event.metaKey &&
+      event.key === 'Insert'
+    ) {
       event.preventDefault();
       if (event.type === 'keydown') void copySelection();
       return false;
     }
 
-    if (!event.ctrlKey && event.shiftKey && !event.altKey && !event.metaKey && event.key === 'Insert') {
+    if (
+      !event.ctrlKey &&
+      event.shiftKey &&
+      !event.altKey &&
+      !event.metaKey &&
+      event.key === 'Insert'
+    ) {
       event.preventDefault();
       if (event.type === 'keydown') void pasteFromClipboard();
       return false;
     }
 
-    if (!event.ctrlKey && event.shiftKey && !event.altKey && !event.metaKey && term.buffer.active.type === 'normal') {
+    if (
+      !event.ctrlKey &&
+      event.shiftKey &&
+      !event.altKey &&
+      !event.metaKey &&
+      term.buffer.active.type === 'normal'
+    ) {
       if (event.key === 'Home') {
         event.preventDefault();
         if (event.type === 'keydown') term.scrollToTop();
@@ -458,7 +521,10 @@ export function createTerminal({container, menu, searchBar, ctrlButton, focusBut
     }
 
     if (stickyCtrl && event.type === 'keydown' && event.key.length === 1) {
-      term.input(String.fromCharCode(event.key.toUpperCase().charCodeAt(0) & 31), true);
+      term.input(
+        String.fromCharCode(event.key.toUpperCase().charCodeAt(0) & 31),
+        true,
+      );
       setStickyCtrl(false);
       return false;
     }
@@ -476,7 +542,7 @@ export function createTerminal({container, menu, searchBar, ctrlButton, focusBut
     };
   }
   for (const button of keyButtons || []) {
-    button.onpointerdown = event => event.preventDefault();
+    button.onpointerdown = (event) => event.preventDefault();
     button.onclick = () => {
       const sequence = SPECIAL_KEYS[button.dataset.key];
       if (sequence) term.input(sequence, true);

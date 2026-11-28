@@ -24,22 +24,38 @@
 }
 
 body {
-  font: 0.875rem/1.4 "DejaVu Sans Mono", "Liberation Mono", "Noto Sans Mono CJK TC", "Ubuntu Mono", Consolas, ui-monospace, monospace;
+  font:
+    0.875rem/1.4 'DejaVu Sans Mono',
+    'Liberation Mono',
+    'Noto Sans Mono CJK TC',
+    'Ubuntu Mono',
+    Consolas,
+    ui-monospace,
+    monospace;
   color: var(--fg);
   background: var(--bg);
 }
 
-body, h1, h2, p, menu {
+body,
+h1,
+h2,
+p,
+menu {
   margin: 0;
   padding: 0;
 }
 
-button, select, input {
+button,
+select,
+input {
   font: inherit;
   color: inherit;
 }
 
-button, select, input[type=url], input[type=text] {
+button,
+select,
+input[type='url'],
+input[type='text'] {
   appearance: none;
   -webkit-appearance: none;
   -moz-appearance: none;
@@ -83,8 +99,8 @@ input:disabled {
 }
 
 select:focus-visible,
-input[type=url]:focus-visible,
-input[type=text]:focus-visible {
+input[type='url']:focus-visible,
+input[type='text']:focus-visible {
   border-color: var(--fg-bright);
   color: var(--fg-bright);
   outline: none;
@@ -99,11 +115,13 @@ input[type=text]:focus-visible {
   height: 100dvh;
   display: flex;
   flex-direction: column;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
   background: var(--bg);
 }
 
-header, footer {
+header,
+footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -116,7 +134,8 @@ header {
   flex-wrap: wrap;
 }
 
-h1, h2 {
+h1,
+h2 {
   font-size: 1rem;
   font-weight: bold;
 }
@@ -131,7 +150,9 @@ small {
   font-weight: normal;
 }
 
-nav, .mobile-keys, .disk-actions {
+nav,
+.mobile-keys,
+.disk-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
@@ -228,11 +249,6 @@ footer {
   overflow-wrap: anywhere;
 }
 
-.key-hints {
-  color: var(--fg);
-  overflow-wrap: anywhere;
-}
-
 #elapsed {
   white-space: nowrap;
   color: var(--fg-bright);
@@ -242,7 +258,7 @@ footer {
   display: none;
 }
 
-[aria-pressed=true] {
+[aria-pressed='true'] {
   background: var(--inv-bg);
   color: var(--inv-fg);
   border-color: var(--inv-bg);
@@ -360,7 +376,10 @@ fieldset > label:first-of-type {
   margin-top: 0.15rem;
 }
 
-select, input[type=url], input[type=text], meter {
+select,
+input[type='url'],
+input[type='text'],
+meter {
   width: 100%;
 }
 
@@ -384,11 +403,19 @@ meter::-webkit-meter-bar {
 meter::-webkit-meter-optimum-value,
 meter::-webkit-meter-suboptimum-value,
 meter::-webkit-meter-even-less-good-value {
-  background: repeating-linear-gradient(90deg, var(--inv-bg) 0 0.55ch, var(--bg) 0.55ch 0.75ch);
+  background: repeating-linear-gradient(
+    90deg,
+    var(--inv-bg) 0 0.55ch,
+    var(--bg) 0.55ch 0.75ch
+  );
 }
 
 meter::-moz-meter-bar {
-  background: repeating-linear-gradient(90deg, var(--inv-bg) 0 0.55ch, var(--bg) 0.55ch 0.75ch);
+  background: repeating-linear-gradient(
+    90deg,
+    var(--inv-bg) 0 0.55ch,
+    var(--bg) 0.55ch 0.75ch
+  );
 }
 
 #usage {

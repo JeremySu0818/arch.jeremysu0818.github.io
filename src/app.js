@@ -1,9 +1,18 @@
-import {diskDirectory, createDisk, disks, importDisk, exportDisk, removeDisk, resizeDisk, exclusive} from './storage.js';
-import {loadManifest, cacheRuntime} from './runtime.js';
-import {createTerminal} from './terminal.js';
+import {
+  diskDirectory,
+  createDisk,
+  disks,
+  importDisk,
+  exportDisk,
+  removeDisk,
+  resizeDisk,
+  exclusive,
+} from './storage.js';
+import { loadManifest, cacheRuntime } from './runtime.js';
+import { createTerminal } from './terminal.js';
 import './style.css';
 
-const $ = id => document.getElementById(id);
+const $ = (id) => document.getElementById(id);
 
 let list = [];
 let manifest;
@@ -13,7 +22,7 @@ let busy = false;
 let worker;
 let started;
 
-const status = message => {
+const status = (message) => {
   $('status').textContent = message;
   $('settings-status').textContent = message;
 };
@@ -26,23 +35,34 @@ const term = createTerminal({
   focusButton: $('focus'),
   keyButtons: document.querySelectorAll('[data-key]'),
   onStatus: status,
-  onTitle: title => {
-    document.title = title ? `${title} — GNU/Arch Linux` : 'GNU/Arch Linux 終端機';
+  onTitle: (title) => {
+    document.title = title
+      ? `${title} — GNU/Arch Linux`
+      : 'GNU/Arch Linux 終端機';
   },
 });
 
-term.onData(text => worker?.postMessage({type: 'input', text}));
-term.onBinary(value => worker?.postMessage({type: 'input', text: Uint8Array.from(value, ch => ch.charCodeAt(0))}));
-term.onResize(({cols, rows}) => worker?.postMessage({type: 'resize', cols, rows}));
+term.onData((text) => worker?.postMessage({ type: 'input', text }));
+term.onBinary((value) =>
+  worker?.postMessage({
+    type: 'input',
+    text: Uint8Array.from(value, (ch) => ch.charCodeAt(0)),
+  }),
+);
+term.onResize(({ cols, rows }) =>
+  worker?.postMessage({ type: 'resize', cols, rows }),
+);
 
-const fail = error => {
+const fail = (error) => {
   console.error(error);
   status(error.message || String(error));
-  term.writeln(`\r\n\x1b[91m${String(error.message || error).replace(/[\x00-\x1f\x7f]/g, ' ')}\x1b[0m`);
+  term.writeln(
+    `\r\n\x1b[91m${String(error.message || error).replace(/[\x00-\x1f\x7f]/g, ' ')}\x1b[0m`,
+  );
 };
 
-function openTuiDialog({title, message, mode, defaultValue = ''}) {
-  return new Promise(resolve => {
+function openTuiDialog({ title, message, mode, defaultValue = '' }) {
+  return new Promise((resolve) => {
     const dialog = $('tui-dialog');
     const form = $('tui-dialog-form');
     const input = $('tui-dialog-input');
@@ -57,7 +77,7 @@ function openTuiDialog({title, message, mode, defaultValue = ''}) {
     input.value = isPrompt ? defaultValue : '';
 
     let settled = false;
-    const finish = result => {
+    const finish = (result) => {
       if (settled) return;
       settled = true;
       form.removeEventListener('submit', onSubmit);
@@ -69,17 +89,19 @@ function openTuiDialog({title, message, mode, defaultValue = ''}) {
       resolve(result);
     };
 
-    const onSubmit = event => {
+    const onSubmit = (event) => {
       event.preventDefault();
       finish(isPrompt ? input.value : true);
     };
-    const onCancel = event => {
+    const onCancel = (event) => {
       event?.preventDefault();
       finish(isPrompt ? null : false);
     };
-    const onKeyDown = event => {
-      if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') &&
-          (document.activeElement === ok || document.activeElement === cancel)) {
+    const onKeyDown = (event) => {
+      if (
+        (event.key === 'ArrowLeft' || event.key === 'ArrowRight') &&
+        (document.activeElement === ok || document.activeElement === cancel)
+      ) {
         event.preventDefault();
         (document.activeElement === ok ? cancel : ok).focus();
       }
@@ -101,17 +123,29 @@ function openTuiDialog({title, message, mode, defaultValue = ''}) {
   });
 }
 
-const tuiConfirm = (title, message) => openTuiDialog({title, message, mode: 'confirm'});
-const tuiPrompt = (title, message, defaultValue = '') => openTuiDialog({title, message, mode: 'prompt', defaultValue});
+const tuiConfirm = (title, message) =>
+  openTuiDialog({ title, message, mode: 'confirm' });
+const tuiPrompt = (title, message, defaultValue = '') =>
+  openTuiDialog({ title, message, mode: 'prompt', defaultValue });
 
 function update() {
-  for (const id of ['create', 'import', 'export', 'resize', 'delete', 'disk', 'memory', 'proxy']) {
+  for (const id of [
+    'create',
+    'import',
+    'export',
+    'resize',
+    'delete',
+    'disk',
+    'memory',
+    'proxy',
+  ]) {
     $(id).disabled = busy || running;
   }
   for (const id of ['export', 'resize', 'delete']) {
     $(id).disabled ||= !list.length;
   }
-  $('boot').disabled = busy || running || !manifest || !list.length || !crossOriginIsolated;
+  $('boot').disabled =
+    busy || running || !manifest || !list.length || !crossOriginIsolated;
   $('power').disabled = !running;
 }
 
@@ -121,17 +155,20 @@ async function refresh() {
   $('disk').replaceChildren();
   if (!list.length) $('disk').add(new Option('尚未建立磁碟', ''));
   for (const d of list) {
-    $('disk').add(new Option(`${d.name} · ${(d.bytes / 1024 ** 3).toFixed(1)} GiB`, d.id));
+    $('disk').add(
+      new Option(`${d.name} · ${(d.bytes / 1024 ** 3).toFixed(1)} GiB`, d.id),
+    );
   }
-  if (list.some(d => d.id === old)) $('disk').value = old;
+  if (list.some((d) => d.id === old)) $('disk').value = old;
 
   const estimate = await navigator.storage.estimate();
-  $('usage').textContent = `${(estimate.usage / 1024 ** 3).toFixed(2)} / ${(estimate.quota / 1024 ** 3).toFixed(1)} GiB`;
+  $('usage').textContent =
+    `${(estimate.usage / 1024 ** 3).toFixed(2)} / ${(estimate.quota / 1024 ** 3).toFixed(1)} GiB`;
   $('quota').value = estimate.usage / estimate.quota;
   update();
 }
 
-const selected = () => list.find(d => d.id === $('disk').value);
+const selected = () => list.find((d) => d.id === $('disk').value);
 
 function action(id, callback) {
   $(id).addEventListener('click', async () => {
@@ -150,8 +187,10 @@ function action(id, callback) {
   });
 }
 
-function progress({received, written}) {
-  status(`寫入本機磁碟: ${(received / 1024 ** 2).toFixed(0)} MiB 讀入 / ${(written / 1024 ** 3).toFixed(2)} GiB 寫入`);
+function progress({ received, written }) {
+  status(
+    `寫入本機磁碟: ${(received / 1024 ** 2).toFixed(0)} MiB 讀入 / ${(written / 1024 ** 3).toFixed(2)} GiB 寫入`,
+  );
 }
 
 action('create', async () => {
@@ -159,11 +198,16 @@ action('create', async () => {
   if (!manifest) manifest = await loadManifest();
   const name = await tuiPrompt('建立磁碟', '為本機環境命名', 'Arch Linux');
   if (!name?.trim()) return;
-  const {quota, usage} = await navigator.storage.estimate();
-  if (quota - usage < manifest.diskBytes) throw new Error('可用配額不足以建立資料磁碟。');
+  const { quota, usage } = await navigator.storage.estimate();
+  if (quota - usage < manifest.diskBytes)
+    throw new Error('可用配額不足以建立資料磁碟。');
   await navigator.storage.persist();
   const assets = await cacheRuntime(manifest, status);
-  const disk = await createDisk(await assets['data.kwsparse.gz'].getFile(), name.trim(), manifest.diskBytes);
+  const disk = await createDisk(
+    await assets['data.kwsparse.gz'].getFile(),
+    name.trim(),
+    manifest.diskBytes,
+  );
   await refresh();
   $('disk').value = disk.id;
   status('本機磁碟已建立，開機檔案已完成離線快取。');
@@ -209,17 +253,25 @@ action('delete', async () => {
 
 action('resize', async () => {
   const d = selected();
-  const input = await tuiPrompt('擴充容量', '新磁碟容量（GiB，只能擴充；下次開機會擴充 ext4 檔案系統）', String(Math.ceil(d.bytes / 1024 ** 3) + 2));
+  const input = await tuiPrompt(
+    '擴充容量',
+    '新磁碟容量（GiB，只能擴充；下次開機會擴充 ext4 檔案系統）',
+    String(Math.ceil(d.bytes / 1024 ** 3) + 2),
+  );
   if (input === null) return;
   const size = Number(input) * 1024 ** 3;
-  const {usage, quota} = await navigator.storage.estimate();
+  const { usage, quota } = await navigator.storage.estimate();
   if (size - d.bytes > quota - usage) throw new Error('可用儲存配額不足。');
   await resizeDisk(d, size);
   status('磁碟已擴充。');
 });
 
 action('persist', async () => {
-  status(await navigator.storage.persist() ? '瀏覽器已允許保留網站資料。請仍定期匯出備份。' : '瀏覽器未授予持久儲存權限，請定期匯出備份。');
+  status(
+    (await navigator.storage.persist())
+      ? '瀏覽器已允許保留網站資料。請仍定期匯出備份。'
+      : '瀏覽器未授予持久儲存權限，請定期匯出備份。',
+  );
 });
 
 $('proxy').value = localStorage.getItem('arch-wisp') || '';
@@ -230,10 +282,17 @@ action('boot', async () => {
   const proxy = $('proxy').value.trim();
   if (proxy) {
     const u = new URL(proxy);
-    if (u.protocol !== 'wss:' && !(['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && u.protocol === 'ws:')) {
+    if (
+      u.protocol !== 'wss:' &&
+      !(
+        ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) &&
+        u.protocol === 'ws:'
+      )
+    ) {
       throw new Error('請使用安全的 wss:// 網路代理。');
     }
-    if (u.username || u.password) throw new Error('代理網址不可包含使用者密碼。');
+    if (u.username || u.password)
+      throw new Error('代理網址不可包含使用者密碼。');
   }
   localStorage.setItem('arch-wisp', proxy);
   localStorage.setItem('arch-memory', $('memory').value);
@@ -241,7 +300,9 @@ action('boot', async () => {
 
   await exclusive(d.id, async () => {
     const disk = await (await diskDirectory()).getFileHandle(d.file);
-    worker = new Worker(new URL('./kernel-worker.js', location.href), {type: 'module'});
+    worker = new Worker(new URL('./kernel-worker.js', location.href), {
+      type: 'module',
+    });
     started = performance.now();
     running = true;
     update();
@@ -249,7 +310,7 @@ action('boot', async () => {
     status(`正在啟動 ${d.name}`);
     try {
       await new Promise((resolve, reject) => {
-        worker.onmessage = ({data}) => {
+        worker.onmessage = ({ data }) => {
           switch (data.type) {
             case 'output':
               term.write(data.bytes);
@@ -262,7 +323,8 @@ action('boot', async () => {
               reject(new Error(data.message));
               break;
             case 'exit':
-              if (data.code !== 0) reject(new Error(`核心已停止（${data.code}）${data.reason}`));
+              if (data.code !== 0)
+                reject(new Error(`核心已停止（${data.code}）${data.reason}`));
               else {
                 status('環境已結束，現在可管理磁碟。');
                 resolve();
@@ -270,8 +332,10 @@ action('boot', async () => {
               break;
           }
         };
-        worker.onerror = event => reject(new Error(event.message || '核心 Worker 中止。'));
-        worker.onmessageerror = () => reject(new Error('核心 Worker 訊息無法解析。'));
+        worker.onerror = (event) =>
+          reject(new Error(event.message || '核心 Worker 中止。'));
+        worker.onmessageerror = () =>
+          reject(new Error('核心 Worker 訊息無法解析。'));
         worker.postMessage({
           type: 'boot',
           assets,
@@ -293,7 +357,13 @@ action('boot', async () => {
 });
 
 $('power').onclick = async () => {
-  if (running && await tuiConfirm('關機', '儲存工作並回到登入 shell 後，按確定以 exit 正常關機。')) {
+  if (
+    running &&
+    (await tuiConfirm(
+      '關機',
+      '儲存工作並回到登入 shell 後，按確定以 exit 正常關機。',
+    ))
+  ) {
     term.input('\x03exit\r', true);
   }
 };
@@ -310,18 +380,22 @@ $('fullscreen').onclick = async () => {
 $('help').onclick = () => $('help-dialog').showModal();
 
 const headerNav = document.querySelector('header nav');
-headerNav?.addEventListener('keydown', event => {
+headerNav?.addEventListener('keydown', (event) => {
   if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
   const items = [...headerNav.querySelectorAll('button:enabled')];
   const index = items.indexOf(document.activeElement);
   if (index === -1 || items.length < 2) return;
   event.preventDefault();
-  const next = event.key === 'ArrowRight' ? (index + 1) % items.length : (index - 1 + items.length) % items.length;
+  const next =
+    event.key === 'ArrowRight'
+      ? (index + 1) % items.length
+      : (index - 1 + items.length) % items.length;
   items[next].focus();
 });
 
-window.addEventListener('keydown', event => {
-  if (!event.ctrlKey || !event.shiftKey || event.altKey || event.metaKey) return;
+window.addEventListener('keydown', (event) => {
+  if (!event.ctrlKey || !event.shiftKey || event.altKey || event.metaKey)
+    return;
   const key = event.key.toLowerCase();
   if (event.code === 'KeyS' || key === 's') {
     event.preventDefault();
@@ -341,7 +415,7 @@ window.addEventListener('error', () => {
   }
 });
 
-window.addEventListener('beforeunload', event => {
+window.addEventListener('beforeunload', (event) => {
   if (running || busy) {
     event.preventDefault();
     event.returnValue = '';
@@ -349,7 +423,7 @@ window.addEventListener('beforeunload', event => {
 });
 
 let installPrompt;
-window.addEventListener('beforeinstallprompt', event => {
+window.addEventListener('beforeinstallprompt', (event) => {
   event.preventDefault();
   installPrompt = event;
   $('install').hidden = false;
@@ -370,18 +444,26 @@ connection();
 setInterval(() => {
   if (running) {
     const seconds = Math.floor((performance.now() - started) / 1000);
-    $('elapsed').textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} 執行中`;
+    $('elapsed').textContent =
+      `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} 執行中`;
   }
 }, 1000);
 
 async function start() {
-  if (!isSecureContext || !navigator.storage?.getDirectory || !navigator.locks || !window.WebAssembly) {
+  if (
+    !isSecureContext ||
+    !navigator.storage?.getDirectory ||
+    !navigator.locks ||
+    !window.WebAssembly
+  ) {
     throw new Error('此環境需要 HTTPS、WebAssembly、Web Locks 與 OPFS 支援。');
   }
   if (!('serviceWorker' in navigator)) {
     throw new Error('瀏覽器未提供 Service Worker，無法建立離線與隔離環境。');
   }
-  const registration = await navigator.serviceWorker.register('./sw.js', {scope: './'});
+  const registration = await navigator.serviceWorker.register('./sw.js', {
+    scope: './',
+  });
   await navigator.serviceWorker.ready;
   if (!navigator.serviceWorker.controller) {
     if (registration.active && !sessionStorage.getItem('arch-sw-reloaded')) {
@@ -392,27 +474,39 @@ async function start() {
     }
     if (!registration.active) {
       status('正在啟用本機隔離環境…');
-      await new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, {once: true}));
+      await new Promise((resolve) =>
+        navigator.serviceWorker.addEventListener('controllerchange', resolve, {
+          once: true,
+        }),
+      );
       location.reload();
       return;
     }
   }
   sessionStorage.removeItem('arch-sw-reloaded');
   if (!crossOriginIsolated) {
-    throw new Error('跨來源隔離尚未啟用，無法配置 SharedArrayBuffer。請關閉同網域舊分頁後重新開啟。');
+    throw new Error(
+      '跨來源隔離尚未啟用，無法配置 SharedArrayBuffer。請關閉同網域舊分頁後重新開啟。',
+    );
   }
-  if (typeof WebAssembly.Suspending !== 'function' || typeof WebAssembly.promising !== 'function') {
+  if (
+    typeof WebAssembly.Suspending !== 'function' ||
+    typeof WebAssembly.promising !== 'function'
+  ) {
     throw new Error('此瀏覽器缺少 WebAssembly JSPI，無法啟動核心。');
   }
   await refresh();
   manifest = await loadManifest();
   status('準備就緒。選擇或建立本機磁碟。');
-  if (!list.length) term.writeln('請在「設定」建立資料磁碟，再啟動 Arch Linux。');
+  if (!list.length)
+    term.writeln('請在「設定」建立資料磁碟，再啟動 Arch Linux。');
 }
 
-start().catch(error => {
-  startError = error;
-  fail(error);
-}).finally(update);
+start()
+  .catch((error) => {
+    startError = error;
+    fail(error);
+  })
+  .finally(update);
 
-export {term as terminal};
+export { term as terminal };
