@@ -33,7 +33,12 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const request = event.request,
     url = new URL(request.url);
-  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (
+    request.method !== 'GET' ||
+    url.origin !== self.location.origin ||
+    url.pathname.startsWith('/__dev/')
+  )
+    return;
   event.respondWith(
     (async () => {
       if (request.cache === 'no-cache') return isolated(await fetch(request));

@@ -1,5 +1,4 @@
 import { spawn } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
 const run = (command, args, options = {}) =>
   new Promise((res, rej) => {
@@ -16,13 +15,10 @@ const port = await new Promise((res) => {
     server.close(() => res(p));
   });
 });
-const token = randomBytes(32).toString('hex');
-const relay = spawn(process.execPath, ['proxy/server.mjs'], {
+const relay = spawn(process.execPath, ['wisp-relay/server.mjs'], {
   stdio: ['ignore', 'ignore', 'inherit'],
   env: {
     ...process.env,
-    PROXY_TOKEN: token,
-    SITE_ORIGIN: 'http://127.0.0.1:4173',
     LISTEN_HOST: '127.0.0.1',
     PORT: String(port),
   },
@@ -40,7 +36,7 @@ try {
   await run('npx', ['playwright', 'test'], {
     env: {
       ...process.env,
-      E2E_PROXY: `ws://127.0.0.1:${port}/wisp/?token=${token}`,
+      E2E_PROXY: `ws://127.0.0.1:${port}/`,
     },
   });
 } finally {

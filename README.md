@@ -15,7 +15,7 @@ Linux x86-64、Node.js 24、GNU tar、curl、fakeroot、zstd、dpkg-deb、gpg、
 
 ```sh
 npm ci
-npm ci --prefix proxy
+npm ci --prefix wisp-relay
 scripts/build-engine.sh
 npm run check
 npm run release
@@ -29,12 +29,10 @@ npm run dev
 ## 網路與資料
 
 ```sh
-export RELAY_DOMAIN=你的代理網域
-export PROXY_TOKEN=$(openssl rand -hex 32)
-docker compose -f deploy/compose.yaml up -d --build
+sudo docker compose -f wisp-relay/compose.yaml up -d --build
 ```
 
-在設定輸入 `wss://你的代理網域/wisp/?token=你的憑證`。代理檢查 Origin、token 和同時連線數。自訂部署來源時更新 compose 的 SITE_ORIGIN。需要更新整個 Arch 系統時使用 `pacman -Syu`。
+將主機既有的反向代理（Caddy / Nginx）將 `你的代理網域` 轉發至 `127.0.0.1:39147`（需支援 WebSocket），並在設定輸入 `wss://你的代理網域/`。需要更新整個 Arch 系統時使用 `pacman -Syu`。
 
 清除網站資料會刪除 OPFS 磁碟。可以在關機後匯出 kwdata 資料磁碟，還原時搭配相同的根映像。舊版完整 PC 的 raw 根磁碟與此 overlay 格式不同。
 
