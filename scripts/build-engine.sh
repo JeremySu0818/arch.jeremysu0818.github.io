@@ -13,7 +13,7 @@ fetch() {
         mv "$file.part" "$file"
     fi
 }
-fetch https://github.com/JeremySu0818/unkernel/releases/download/v0.2.0-261127-3b71fa5-x64.1/unkernel.wasm kernel.wasm 1e2bb06e444c7f85d247004bcb7cd2caad5b3310693f1a23288f219dc570c9e3
+fetch https://github.com/JeremySu0818/unkernel/releases/download/v0.2.0-261127-3b71fa5-x64.2/unkernel.wasm kernel.wasm 3ae536ee95485cfda66cff398067d81d4f65cdfe60fb9a22161f868314e551be
 fetch https://archive.archlinux.org/iso/2026.11.01/archlinux-bootstrap-2026.11.01-x86_64.tar.zst arch.tar.zst 655bc99849b80859173fa39338a6c910185e952173f6a1a61526cfa34ab8339c
 
 has_erofs_codecs() {
