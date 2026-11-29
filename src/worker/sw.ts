@@ -20,11 +20,12 @@ function isolated(response: Response): Response {
 }
 
 async function handleFetch(request: Request, url: URL): Promise<Response> {
-  if (request.cache === 'no-cache') return isolated(await fetch(request));
   const runtime = await caches.open(RUNTIME_CACHE_NAME);
   if (url.pathname.endsWith('/runtime/manifest.json')) {
     try {
-      return isolated(await fetch(request));
+      const response = await fetch(request, { cache: 'no-cache' });
+      if (!response.ok) throw new Error(`HTTP ${String(response.status)}`);
+      return isolated(response);
     } catch (error) {
       const saved = await runtime.match(request);
       if (saved) return isolated(saved);
@@ -34,11 +35,15 @@ async function handleFetch(request: Request, url: URL): Promise<Response> {
   const cachedRuntime = await runtime.match(request);
   if (cachedRuntime) return isolated(cachedRuntime);
   const shell = await caches.open(SHELL_CACHE);
-  const cached = await shell.match(request, { ignoreSearch: true });
-  if (cached) return isolated(cached);
+  const cached =
+    (await shell.match(request, { ignoreSearch: true })) ??
+    (await caches.match(request));
   try {
-    return isolated(await fetch(request));
+    const response = await fetch(request, { cache: 'no-cache' });
+    if (!response.ok) throw new Error(`HTTP ${String(response.status)}`);
+    return isolated(response);
   } catch (error) {
+    if (cached) return isolated(cached);
     if (request.mode === 'navigate') {
       const index = await shell.match(
         new URL('./index.html', self.location.href).href,
@@ -51,18 +56,23 @@ async function handleFetch(request: Request, url: URL): Promise<Response> {
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(SHELL_CACHE).then((cache) => cache.addAll(__SHELL_FILES__)),
+    (async () => {
+      const cache = await caches.open(SHELL_CACHE);
+      await cache.addAll(
+        __SHELL_FILES__.map((file) => new Request(file, { cache: 'reload' })),
+      );
+      await self.skipWaiting();
+    })(),
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
-      for (const name of await caches.keys()) {
-        if (name.startsWith(SHELL_CACHE_PREFIX) && name !== SHELL_CACHE) {
-          await caches.delete(name);
-        }
-      }
+      const oldShells = (await caches.keys()).filter(
+        (name) => name.startsWith(SHELL_CACHE_PREFIX) && name !== SHELL_CACHE,
+      );
+      for (const name of oldShells.slice(0, -1)) await caches.delete(name);
       await self.clients.claim();
     })(),
   );
