@@ -4,6 +4,7 @@ import {
   RUNTIME_CACHE_NAME,
   type RuntimeAssetName,
 } from '../shared/constants';
+import { isQuotaExceededError } from '../shared/errors';
 import { t } from '../shared/i18n';
 import {
   parseRuntimeManifest,
@@ -26,6 +27,7 @@ async function verifiedStream(
   entry: RuntimeManifestFile,
   progress: (message: string) => void,
 ): Promise<ReadableStream<Uint8Array>> {
+  progress(t('runtime.downloading', { name: entry.name }));
   const response = await fetch(`./runtime/${entry.name}`, {
     cache: 'no-cache',
   });
@@ -56,7 +58,12 @@ async function verifiedStream(
         hash.update(chunk);
         const percent = Math.floor((100 * bytes) / entry.bytes);
         if (percent !== reported) {
-          progress(`${entry.name} · ${String(percent)}%`);
+          progress(
+            t('runtime.downloadProgress', {
+              name: entry.name,
+              percent: String(percent),
+            }),
+          );
         }
         reported = percent;
         controller.enqueue(chunk);
@@ -74,28 +81,36 @@ export async function cacheRuntime(
   manifest: RuntimeManifest,
   progress: (message: string) => void,
 ): Promise<RuntimeAssetHandles<FileSystemFileHandle>> {
-  const root = await navigator.storage.getDirectory();
-  const dir = await root.getDirectoryHandle(RUNTIME_ASSETS_DIR, {
-    create: true,
-  });
-  const handles: Partial<Record<RuntimeAssetName, FileSystemFileHandle>> = {};
-  for (const entry of manifest.files) {
-    const key = `${entry.sha256}-${entry.name}`;
-    handles[entry.name] = await navigator.locks.request(key, async () => {
-      const handle = await dir.getFileHandle(key, { create: true });
-      if ((await handle.getFile()).size !== entry.bytes) {
-        const stream = await verifiedStream(entry, progress);
-        await stream.pipeTo(await handle.createWritable());
-      }
-      return handle;
+  try {
+    const root = await navigator.storage.getDirectory();
+    const dir = await root.getDirectoryHandle(RUNTIME_ASSETS_DIR, {
+      create: true,
     });
+    const handles: Partial<Record<RuntimeAssetName, FileSystemFileHandle>> = {};
+    for (const entry of manifest.files) {
+      const key = `${entry.sha256}-${entry.name}`;
+      progress(t('runtime.preparing', { name: entry.name }));
+      handles[entry.name] = await navigator.locks.request(key, async () => {
+        const handle = await dir.getFileHandle(key, { create: true });
+        if ((await handle.getFile()).size !== entry.bytes) {
+          const stream = await verifiedStream(entry, progress);
+          await stream.pipeTo(await handle.createWritable());
+        }
+        return handle;
+      });
+    }
+    const cache = await caches.open(RUNTIME_CACHE_NAME);
+    await cache.put(
+      new URL('./runtime/manifest.json', location.href),
+      new Response(JSON.stringify(manifest), {
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    return handles as RuntimeAssetHandles<FileSystemFileHandle>;
+  } catch (error) {
+    if (isQuotaExceededError(error)) {
+      throw new Error(t('error.insufficientQuota'), { cause: error });
+    }
+    throw error;
   }
-  const cache = await caches.open(RUNTIME_CACHE_NAME);
-  await cache.put(
-    new URL('./runtime/manifest.json', location.href),
-    new Response(JSON.stringify(manifest), {
-      headers: { 'Content-Type': 'application/json' },
-    }),
-  );
-  return handles as RuntimeAssetHandles<FileSystemFileHandle>;
 }

@@ -21,9 +21,13 @@ export interface WorkerBootPayload<TDiskHandle, TAssetHandle = TDiskHandle> {
 export type WorkerCommand<TDiskHandle, TAssetHandle = TDiskHandle> =
   | WorkerBootPayload<TDiskHandle, TAssetHandle>
   | { readonly type: 'input'; readonly text: Uint8Array | string }
-  | { readonly type: 'resize'; readonly cols: number; readonly rows: number };
+  | { readonly type: 'resize'; readonly cols: number; readonly rows: number }
+  | { readonly type: 'poweroff' };
+
+export type WorkerStatusKey = 'worker.preparingFs' | 'worker.loadingWasm';
 
 export type WorkerEvent =
+  | { readonly type: 'status'; readonly key: WorkerStatusKey }
   | { readonly type: 'started' }
   | { readonly type: 'output'; readonly bytes: Uint8Array }
   | { readonly type: 'error'; readonly message: string }

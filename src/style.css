@@ -461,6 +461,13 @@ meter::-moz-meter-bar {
   overflow-wrap: anywhere;
 }
 
+#status[data-tone='busy'],
+#status[data-tone='error'],
+#settings-status[data-tone='busy']:not(:empty),
+#settings-status[data-tone='error']:not(:empty) {
+  color: var(--danger);
+}
+
 #tui-dialog-message {
   color: var(--fg-bright);
   overflow-wrap: anywhere;

@@ -1,6 +1,7 @@
 import { createSHA256 } from 'hash-wasm';
 import { readKwsparse } from 'unkernel/web';
 import { DISK_LOCK_PREFIX, DISKS_DIR } from '../shared/constants';
+import { isQuotaExceededError } from '../shared/errors';
 import { validateExt4 } from '../shared/ext4';
 import { t } from '../shared/i18n';
 
@@ -26,6 +27,7 @@ export interface ImportDiskOptions {
   readonly expectedBytes?: number;
   readonly gzip?: boolean;
   readonly progress?: (state: ImportProgress) => void;
+  readonly onVerifying?: () => void;
 }
 
 function isDiskMetadata(value: unknown): value is DiskMetadata {
@@ -103,6 +105,7 @@ export async function createDisk(
   template: Blob,
   name: string,
   expectedSize: number,
+  onVerifying?: () => void,
 ): Promise<DiskMetadata> {
   const image = await readKwsparse(await template.arrayBuffer());
   if (image.size !== expectedSize) {
@@ -131,6 +134,7 @@ export async function createDisk(
         data: image.data.slice(start * image.blockSize, i * image.blockSize),
       });
     }
+    onVerifying?.();
     await writer.close();
     writer = null;
     await validateExt4(await handle.getFile());
@@ -139,6 +143,9 @@ export async function createDisk(
     if (writer) await writer.abort().catch(() => undefined);
     await dir.removeEntry(`${id}.json`).catch(() => undefined);
     await dir.removeEntry(filename).catch(() => undefined);
+    if (isQuotaExceededError(error)) {
+      throw new Error(t('error.insufficientQuotaCreate'), { cause: error });
+    }
     throw error;
   }
 }
@@ -191,6 +198,7 @@ export async function importDisk(
     expectedBytes,
     gzip = false,
     progress = () => undefined,
+    onVerifying,
   }: ImportDiskOptions,
 ): Promise<DiskMetadata> {
   const dir = await diskDirectory();
@@ -230,6 +238,7 @@ export async function importDisk(
     if (expectedBytes && written !== expectedBytes) {
       throw new Error(t('disk.downloadIncomplete'));
     }
+    onVerifying?.();
     await writer.close();
     writer = null;
     await validateExt4(await handle.getFile());
@@ -238,6 +247,9 @@ export async function importDisk(
     if (writer) await writer.abort().catch(() => undefined);
     await dir.removeEntry(`${id}.json`).catch(() => undefined);
     await dir.removeEntry(filename).catch(() => undefined);
+    if (isQuotaExceededError(error)) {
+      throw new Error(t('error.insufficientQuota'), { cause: error });
+    }
     throw error;
   }
 }
@@ -264,7 +276,10 @@ export async function resizeDisk(
       await writer.truncate(size);
       await writer.close();
     } catch (error) {
-      await writer.abort();
+      await writer.abort().catch(() => undefined);
+      if (isQuotaExceededError(error)) {
+        throw new Error(t('error.insufficientQuota'), { cause: error });
+      }
       throw error;
     }
   });

@@ -79,6 +79,8 @@ export const jaCopy: Messages = {
   'nav.settingsTitle': '設定 (Ctrl+Shift+S)',
   'runtime.downloadFailed':
     '{name} のダウンロードに失敗しました（HTTP {status}）。',
+  'runtime.downloadProgress': '{name} をダウンロード中 · {percent}%',
+  'runtime.downloading': '{name} をダウンロード中…',
   'runtime.exceedsManifestSize':
     '{name} がマニフェストのサイズを超えています。',
   'runtime.integrityFailed': '{name} の整合性チェックに失敗しました。',
@@ -86,6 +88,7 @@ export const jaCopy: Messages = {
     'ランタイムマニフェストの読み込みに失敗しました（HTTP {status}）。',
   'runtime.noResponseStream':
     '{name} のダウンロードに失敗しました（レスポンスストリームなし）。',
+  'runtime.preparing': '{name} を準備中…',
   'search.ariaLabel': 'ターミナル出力を検索',
   'search.closeAria': '検索を閉じる',
   'search.label': '検索',
@@ -115,8 +118,10 @@ export const jaCopy: Messages = {
   'settings.runtimeLegend': '実行環境',
   'settings.storage': 'ストレージ',
   'settings.title': 'ターミナル設定',
-  'status.booting': '{name} を起動中',
+  'status.booting': '{name} を起動中…',
   'status.checking': '実行環境を確認中…',
+  'status.creatingDisk': 'ローカルファイルシステム「{name}」を作成中…',
+  'status.deletingDisk': 'ローカルディスク「{name}」を削除中…',
   'status.diskCreated':
     'ローカルディスクを作成し、起動ファイルをオフラインキャッシュしました。',
   'status.diskDeleted': 'ローカルディスクを削除しました。',
@@ -126,14 +131,24 @@ export const jaCopy: Messages = {
   'status.engineError':
     'エンジンエラーが発生しました。ページを再読み込みしてディスクを解放し、環境を確認してください。',
   'status.exitedClean': '環境が終了しました。ディスク管理が可能です。',
+  'status.exportingDisk': 'ローカルディスク「{name}」をエクスポート中…',
   'status.importProgress':
     'ローカルディスク書き込み中: {mib} MiB 読込 / {gib} GiB 書込',
+  'status.importingDisk': 'ローカルディスクイメージをインポート中…',
+  'status.loadingDisks': 'ローカルディスクを読み込み中…',
+  'status.loadingManifest': 'ランタイムマニフェストを読み込み中…',
   'status.persistDenied':
     'ブラウザが永続ストレージを許可しませんでした。定期的にバックアップをエクスポートしてください。',
   'status.persistGranted':
     'ブラウザが永続ストレージを許可しました。定期的なバックアップのエクスポートも推奨します。',
+  'status.poweringOff': 'シャットダウン中…',
+  'status.preparingStorage': 'ブラウザのストレージ容量を確認中…',
   'status.ready': '準備完了。ローカルディスクを選択または作成してください。',
+  'status.refreshingDisks': 'ローカルディスク一覧を更新中…',
+  'status.requestingPersist': '永続ストレージの権限を要求中…',
+  'status.resizingDisk': 'ローカルディスク「{name}」の容量を拡張中…',
   'status.running': '{name} [実行中]',
+  'status.verifyingFs': 'ext4 ファイルシステムを検証中…',
   'terminal.ariaLabel': 'Linux ターミナル',
   'terminal.clipboardReadFailed':
     'クリップボードを読み取れません。クリップボードの権限を許可して再試行してください。',
@@ -142,7 +157,7 @@ export const jaCopy: Messages = {
   'terminal.clipboardWriteFailed':
     'クリップボードに書き込めません。ブラウザの権限を確認してください。',
   'terminal.createDiskHint':
-    'Arch Linux を起動する前に「設定」でデータディスクを作成してください。',
+    '「起動」を押すと既定のディスクを自動作成して Arch Linux を起動します。「設定」でディスクを管理することもできます。',
   'vm.insecureProxy': '安全な wss:// プロキシを使用してください。',
   'vm.kernelStopped': 'カーネルが停止しました（{code}）{reason}',
   'vm.proxyCredentialsForbidden':
@@ -151,7 +166,9 @@ export const jaCopy: Messages = {
   'vm.workerMessageUnreadable':
     'カーネルワーカーのメッセージを解析できませんでした。',
   'worker.dataOutOfBounds': 'データディスクへのアクセスが範囲外です。',
+  'worker.loadingWasm': 'WebAssembly カーネル (unkernel.wasm) を読み込み中…',
   'worker.opfsFailed': 'OPFS ブロックアクセスに失敗しました。',
+  'worker.preparingFs': 'ファイルシステム (arch.erofs と ext4) を準備中…',
   'worker.rootOutOfBounds': 'ルートイメージの読み込みが範囲外です。',
   'worker.rootReadFailed': 'ルートイメージの読み込みに失敗しました。',
   'worker.rootReadOnly': 'ルートイメージは読み取り専用です。',

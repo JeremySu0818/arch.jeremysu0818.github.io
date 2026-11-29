@@ -263,11 +263,13 @@ async function run({
   cols,
   rows,
 }: WorkerBootPayload<FileSystemFileHandle>): Promise<ExitResult> {
+  postEvent({ type: 'status', key: 'worker.preparingFs' });
   const root = await RootImage.open(assets['arch.erofs']);
-  const kernel = await assets['unkernel.wasm'].getFile();
   await validateExt4(await disk.getFile());
   const handle = await disk.createSyncAccessHandle();
   try {
+    postEvent({ type: 'status', key: 'worker.loadingWasm' });
+    const kernel = await assets['unkernel.wasm'].getFile();
     vm = await createKernel({
       kernel: new Response(kernel, {
         headers: { 'Content-Type': 'application/wasm' },
@@ -306,6 +308,13 @@ async function handleCommand(
   }
   if (command.type === 'resize') {
     vm?.resize(command.cols, command.rows);
+    return;
+  }
+  if (command.type === 'poweroff') {
+    if (vm) {
+      await vm.sync({ timeout: 3000 }).catch(() => false);
+      await vm.stop({ code: 0, reason: 'poweroff' });
+    }
     return;
   }
   setLocale(command.locale);

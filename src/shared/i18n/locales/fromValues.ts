@@ -6,7 +6,7 @@ const messageKeys = Object.keys(enCopy) as MessageKey[];
 export function fromLocaleValues<
   const Values extends readonly string[],
 >(
-  values: Values & { readonly length: Values['length'] & 125 },
+  values: Values & { readonly length: Values['length'] & 142 },
 ): Messages {
   if (values.length !== messageKeys.length) {
     throw new Error(

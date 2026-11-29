@@ -5,12 +5,14 @@ import {
   type RuntimeAssetHandles,
   type WorkerCommand,
   type WorkerEvent,
+  type WorkerStatusKey,
 } from '../shared/protocol';
 import { diskDirectory, type DiskEntry, exclusive } from './diskStorage';
 
 export interface VmSessionHandle {
   sendInput(text: Uint8Array | string): void;
   resize(cols: number, rows: number): void;
+  powerOff(): void;
 }
 
 export interface RunVmSessionOptions {
@@ -22,6 +24,7 @@ export interface RunVmSessionOptions {
   readonly cols: number;
   readonly rows: number;
   readonly onReady: (handle: VmSessionHandle) => void;
+  readonly onStatus?: (key: WorkerStatusKey) => void;
   readonly onStarted: () => void;
   readonly onOutput: (bytes: Uint8Array) => void;
   readonly onExitClean: () => void;
@@ -59,6 +62,7 @@ export async function runVmSession({
   cols,
   rows,
   onReady,
+  onStatus,
   onStarted,
   onOutput,
   onExitClean,
@@ -75,12 +79,18 @@ export async function runVmSession({
       resize: (nextCols, nextRows) => {
         postCommand(worker, { type: 'resize', cols: nextCols, rows: nextRows });
       },
+      powerOff: () => {
+        postCommand(worker, { type: 'poweroff' });
+      },
     });
 
     try {
       await new Promise<void>((resolve, reject) => {
         worker.onmessage = ({ data }: MessageEvent<WorkerEvent>) => {
           switch (data.type) {
+            case 'status':
+              onStatus?.(data.key);
+              break;
             case 'output':
               onOutput(data.bytes);
               break;

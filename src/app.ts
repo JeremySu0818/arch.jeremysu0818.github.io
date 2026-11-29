@@ -16,14 +16,17 @@ import {
   type VmSessionHandle,
 } from './services/vmSession';
 import { DEFAULT_WISP_PROXY, STORAGE_KEYS } from './shared/constants';
+import { isQuotaExceededError } from './shared/errors';
 import {
   getBrowserLanguage,
   isSupportedLanguage,
+  type MessageKey,
   setLocale,
   type SupportedLanguage,
   t,
 } from './shared/i18n';
 import { type RuntimeManifest } from './shared/manifest';
+import { type RuntimeAssetHandles } from './shared/protocol';
 import './style.css';
 import { tuiConfirm, tuiPrompt } from './ui/dialog';
 import { applyTranslations } from './ui/i18nDom';
@@ -68,6 +71,7 @@ const connectionSpan = requireEl('connection', HTMLElement);
 let list: DiskEntry[] = [];
 let manifest: RuntimeManifest | undefined;
 let startError: Error | null = null;
+let initializing = true;
 let running = false;
 let busy = false;
 let hasStopped = false;
@@ -75,10 +79,59 @@ let lastTerminalTitle = '';
 let vmSession: VmSessionHandle | null = null;
 let started = 0;
 
+type StatusTone = 'normal' | 'busy' | 'error';
+let statusTone: StatusTone = 'busy';
+let renderStatusText: () => string = () => t('status.checking');
+
+function applyStatusDisplay(): void {
+  const message = renderStatusText();
+  statusSpan.textContent = message;
+  settingsStatus.textContent = message;
+  if (statusTone === 'normal') {
+    delete statusSpan.dataset.tone;
+    delete settingsStatus.dataset.tone;
+  } else {
+    statusSpan.dataset.tone = statusTone;
+    settingsStatus.dataset.tone = statusTone;
+  }
+}
+
+function setStatusKey(
+  key: MessageKey,
+  params?: Record<string, string>,
+  tone: StatusTone = 'normal',
+): void {
+  statusTone = tone;
+  renderStatusText = () => t(key, params);
+  applyStatusDisplay();
+}
+
+function setStatusText(message: string, tone: StatusTone = 'normal'): void {
+  statusTone = tone;
+  renderStatusText = () => message;
+  applyStatusDisplay();
+}
+
+function status(message: string): void {
+  setStatusText(message, 'normal');
+}
+
+function setBusyStatus(
+  key: MessageKey,
+  params?: Record<string, string>,
+): void {
+  setStatusKey(key, params, 'busy');
+}
+
+function setBusyStatusText(message: string): void {
+  setStatusText(message, 'busy');
+}
+
 function applyLanguage(lang: SupportedLanguage): void {
   languageSelect.value = lang;
   setLocale(lang);
   applyTranslations();
+  applyStatusDisplay();
   document.title = lastTerminalTitle
     ? t('app.titleWithHost', { title: lastTerminalTitle })
     : t('app.title');
@@ -94,12 +147,8 @@ applyLanguage(
   ),
 );
 
-function status(message: string): void {
-  statusSpan.textContent = message;
-  settingsStatus.textContent = message;
-}
-
 function errorMessage(error: unknown): string {
+  if (isQuotaExceededError(error)) return t('error.insufficientQuota');
   return error instanceof Error ? error.message : String(error);
 }
 
@@ -113,7 +162,7 @@ function sanitizeTerminalText(text: string): string {
 function fail(error: unknown): void {
   console.error(error);
   const message = errorMessage(error);
-  status(message);
+  setStatusText(message, 'error');
   term.writeln(`\r\n\x1b[91m${sanitizeTerminalText(message)}\x1b[0m`);
 }
 
@@ -144,7 +193,7 @@ term.onResize(({ cols, rows }) => {
 });
 
 function update(): void {
-  const locked = busy || running;
+  const locked = initializing || busy || running;
   for (const control of [
     createBtn,
     importBtn,
@@ -163,8 +212,7 @@ function update(): void {
     resizeBtn.disabled = true;
     deleteBtn.disabled = true;
   }
-  bootBtn.disabled =
-    locked || !manifest || !list.length || !crossOriginIsolated;
+  bootBtn.disabled = locked || !manifest || !crossOriginIsolated;
   powerBtn.disabled = !running;
 }
 
@@ -209,7 +257,11 @@ function registerAction(
       try {
         await callback();
       } catch (error) {
-        if (!(error instanceof DOMException && error.name === 'AbortError')) {
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          if (statusTone === 'busy') {
+            setStatusKey('status.ready');
+          }
+        } else {
           fail(error);
         }
       } finally {
@@ -224,32 +276,86 @@ function registerAction(
 function reportImportProgress({ received, written }: ImportProgress): void {
   const mib = (received / 1024 ** 2).toFixed(0);
   const gib = (written / 1024 ** 3).toFixed(2);
-  status(t('status.importProgress', { gib, mib }));
+  setBusyStatus('status.importProgress', { gib, mib });
+}
+
+function parseNumberedSuffix(name: string): {
+  readonly base: string;
+  readonly nextIndex: number;
+} {
+  if (name.endsWith(')')) {
+    const open = name.lastIndexOf(' (');
+    if (open > 0) {
+      const digits = name.slice(open + 2, -1);
+      if (/^\d+$/.test(digits)) {
+        const parsed = Number(digits);
+        if (Number.isSafeInteger(parsed) && parsed >= 2) {
+          return { base: name.slice(0, open), nextIndex: parsed + 1 };
+        }
+      }
+    }
+  }
+  return { base: name, nextIndex: 2 };
+}
+
+function uniqueDiskName(
+  desiredName: string,
+  existingDisks: readonly DiskEntry[],
+): string {
+  const existing = new Set(existingDisks.map((disk) => disk.name));
+  if (!existing.has(desiredName)) return desiredName;
+  const { base, nextIndex } = parseNumberedSuffix(desiredName);
+  let index = nextIndex;
+  while (existing.has(`${base} (${String(index)})`)) {
+    index += 1;
+  }
+  return `${base} (${String(index)})`;
+}
+
+async function provisionDisk(
+  diskName: string,
+  activeManifest: RuntimeManifest,
+): Promise<{
+  readonly diskEntry: DiskEntry;
+  readonly assets: RuntimeAssetHandles<FileSystemFileHandle>;
+}> {
+  const finalName = uniqueDiskName(diskName, await disks());
+  setBusyStatus('status.preparingStorage');
+  const { quota = 0, usage = 0 } = await navigator.storage.estimate();
+  if (quota - usage < activeManifest.diskBytes) {
+    throw new Error(t('error.insufficientQuotaCreate'));
+  }
+  await navigator.storage.persist();
+  const assets = await cacheRuntime(activeManifest, setBusyStatusText);
+  setBusyStatus('status.creatingDisk', { name: finalName });
+  const disk = await createDisk(
+    await assets['data.kwsparse.gz'].getFile(),
+    finalName,
+    activeManifest.diskBytes,
+    () => {
+      setBusyStatus('status.verifyingFs');
+    },
+  );
+  setBusyStatus('status.refreshingDisks');
+  await refresh();
+  diskSelect.value = disk.id;
+  return { diskEntry: selectedDisk(), assets };
 }
 
 registerAction(createBtn, async () => {
   if (startError) throw startError;
-  manifest ??= await loadManifest();
   const name = await tuiPrompt(
     t('dialog.createDiskTitle'),
     t('dialog.createDiskMessage'),
-    'Arch Linux',
+    uniqueDiskName('Arch Linux', list),
   );
   if (!name?.trim()) return;
-  const { quota = 0, usage = 0 } = await navigator.storage.estimate();
-  if (quota - usage < manifest.diskBytes) {
-    throw new Error(t('error.insufficientQuotaCreate'));
+  if (!manifest) {
+    setBusyStatus('status.loadingManifest');
+    manifest = await loadManifest();
   }
-  await navigator.storage.persist();
-  const assets = await cacheRuntime(manifest, status);
-  const disk = await createDisk(
-    await assets['data.kwsparse.gz'].getFile(),
-    name.trim(),
-    manifest.diskBytes,
-  );
-  await refresh();
-  diskSelect.value = disk.id;
-  status(t('status.diskCreated'));
+  await provisionDisk(name.trim(), manifest);
+  setStatusKey('status.diskCreated');
 });
 
 importBtn.onclick = () => {
@@ -262,28 +368,40 @@ fileInput.onchange = () => {
     if (!file || running || busy) return;
     busy = true;
     update();
+    setBusyStatus('status.importingDisk');
     try {
+      const importedName = uniqueDiskName(
+        file.name.replace(/\.(raw|img)(\.gz)?$/i, ''),
+        await disks(),
+      );
       const disk = await importDisk(file.stream(), {
-        name: file.name.replace(/\.(raw|img)(\.gz)?$/i, ''),
+        name: importedName,
         gzip: /\.gz$/i.test(file.name),
         progress: reportImportProgress,
+        onVerifying: () => {
+          setBusyStatus('status.verifyingFs');
+        },
       });
+      setBusyStatus('status.refreshingDisks');
       await refresh();
       diskSelect.value = disk.id;
-      status(t('status.diskImported'));
+      setStatusKey('status.diskImported');
     } catch (error) {
       fail(error);
     } finally {
       busy = false;
       fileInput.value = '';
-      await refresh();
+      await refresh().catch(fail);
+      update();
     }
   })();
 };
 
 registerAction(exportBtn, async () => {
-  await exportDisk(selectedDisk());
-  status(t('status.diskExportStarted'));
+  const disk = selectedDisk();
+  setBusyStatus('status.exportingDisk', { name: disk.name });
+  await exportDisk(disk);
+  setStatusKey('status.diskExportStarted');
 });
 
 registerAction(deleteBtn, async () => {
@@ -294,8 +412,9 @@ registerAction(deleteBtn, async () => {
       t('dialog.deleteDiskMessage', { name: disk.name }),
     )
   ) {
+    setBusyStatus('status.deletingDisk', { name: disk.name });
     await removeDisk(disk);
-    status(t('status.diskDeleted'));
+    setStatusKey('status.diskDeleted');
   }
 });
 
@@ -312,13 +431,15 @@ registerAction(resizeBtn, async () => {
   if (size - disk.bytes > quota - usage) {
     throw new Error(t('error.insufficientQuota'));
   }
+  setBusyStatus('status.resizingDisk', { name: disk.name });
   await resizeDisk(disk, size);
-  status(t('status.diskResized'));
+  setStatusKey('status.diskResized');
 });
 
 registerAction(persistBtn, async () => {
+  setBusyStatus('status.requestingPersist');
   const granted = await navigator.storage.persist();
-  status(granted ? t('status.persistGranted') : t('status.persistDenied'));
+  setStatusKey(granted ? 'status.persistGranted' : 'status.persistDenied');
 });
 
 function resolveCpus(setting: string): number {
@@ -347,9 +468,11 @@ memorySelect.value = Array.from(memorySelect.options).some(
   : '1024';
 
 registerAction(bootBtn, async () => {
-  const diskEntry = selectedDisk();
-  const activeManifest = manifest ?? (await loadManifest());
-  manifest = activeManifest;
+  if (startError) throw startError;
+  if (!manifest) {
+    setBusyStatus('status.loadingManifest');
+    manifest = await loadManifest();
+  }
   const customProxy = validateProxyUrl(proxyInput.value);
   const proxy = customProxy || DEFAULT_WISP_PROXY;
   if (customProxy) {
@@ -359,13 +482,18 @@ registerAction(bootBtn, async () => {
   }
   localStorage.setItem(STORAGE_KEYS.cpus, cpusSelect.value);
   localStorage.setItem(STORAGE_KEYS.memory, memorySelect.value);
-  const assets = await cacheRuntime(activeManifest, status);
+  const { diskEntry, assets } = list.length
+    ? {
+        diskEntry: selectedDisk(),
+        assets: await cacheRuntime(manifest, setBusyStatusText),
+      }
+    : await provisionDisk('Arch Linux', manifest);
 
   started = performance.now();
   running = true;
   update();
   term.reset();
-  status(t('status.booting', { name: diskEntry.name }));
+  setBusyStatus('status.booting', { name: diskEntry.name });
 
   try {
     await runVmSession({
@@ -379,15 +507,18 @@ registerAction(bootBtn, async () => {
       onReady: (handle) => {
         vmSession = handle;
       },
+      onStatus: (key) => {
+        setBusyStatus(key);
+      },
       onStarted: () => {
-        status(t('status.running', { name: diskEntry.name }));
+        setStatusKey('status.running', { name: diskEntry.name });
         term.focus();
       },
       onOutput: (bytes) => {
         term.write(bytes);
       },
       onExitClean: () => {
-        status(t('status.exitedClean'));
+        setStatusKey('status.exitedClean');
       },
     });
   } finally {
@@ -399,14 +530,27 @@ registerAction(bootBtn, async () => {
   }
 });
 
+function isRunning(): boolean {
+  return running;
+}
+
 powerBtn.onclick = () => {
   void (async () => {
-    if (
-      running &&
-      (await tuiConfirm(t('dialog.powerTitle'), t('dialog.powerMessage')))
-    ) {
-      term.input('\x03exit\r', true);
-    }
+    const activeSession = vmSession;
+    if (!running || !activeSession) return;
+    powerBtn.disabled = true;
+    setBusyStatus('status.poweringOff');
+    term.input('\x03', true);
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 250);
+    });
+    if (vmSession !== activeSession || !isRunning()) return;
+    term.input('exit\r', true);
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 1500);
+    });
+    if (vmSession !== activeSession || !isRunning()) return;
+    activeSession.powerOff();
   })();
 };
 
@@ -468,7 +612,7 @@ window.addEventListener('keydown', (event) => {
 
 window.addEventListener('error', () => {
   if (running) {
-    status(t('status.engineError'));
+    setStatusKey('status.engineError', undefined, 'error');
     powerBtn.disabled = true;
   }
 });
@@ -513,9 +657,6 @@ languageSelect.addEventListener('change', () => {
       ? t('elapsed.stopped')
       : t('elapsed.notStarted');
   }
-  if (!running && !busy && manifest) {
-    status(t('status.ready'));
-  }
   void refresh().catch(fail);
 });
 
@@ -530,18 +671,23 @@ setInterval(() => {
 }, 1000);
 
 async function start(): Promise<void> {
-  const ready = await ensureIsolatedEnvironment(status);
+  const ready = await ensureIsolatedEnvironment(setBusyStatusText);
   if (!ready) return;
+  setBusyStatus('status.loadingDisks');
   await refresh();
+  setBusyStatus('status.loadingManifest');
   manifest = await loadManifest();
-  status(t('status.ready'));
+  initializing = false;
+  setStatusKey('status.ready');
   if (!list.length) {
     term.writeln(t('terminal.createDiskHint'));
   }
 }
 
+update();
 start()
   .catch((error: unknown) => {
+    initializing = false;
     startError = error instanceof Error ? error : new Error(String(error));
     fail(error);
   })
