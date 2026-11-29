@@ -24,6 +24,7 @@ function applyAttributeTranslations(
 
 export function applyTranslations(root: ParentNode = document): void {
   document.documentElement.lang = getLocale();
+  document.documentElement.dir = getLocale() === 'ar' ? 'rtl' : 'ltr';
   applyTextTranslations(root);
   applyAttributeTranslations(root, 'data-i18n-title', 'title');
   applyAttributeTranslations(root, 'data-i18n-aria-label', 'aria-label');
