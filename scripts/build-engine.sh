@@ -13,12 +13,10 @@ fetch() {
         mv "$file.part" "$file"
     fi
 }
-fetch https://github.com/pithings/unkernel/releases/download/v0.2.0-261127-3b71fa5/unkernel.wasm kernel.wasm a392c07118118e1ba608197a76be87281f9e8ca3e4d5c9a691c787787b02147d
+fetch https://github.com/JeremySu0818/unkernel/releases/download/v0.2.0-261127-3b71fa5-x64.1/unkernel.wasm kernel.wasm 1e2bb06e444c7f85d247004bcb7cd2caad5b3310693f1a23288f219dc570c9e3
 fetch https://archive.archlinux.org/iso/2026.11.01/archlinux-bootstrap-2026.11.01-x86_64.tar.zst arch.tar.zst 655bc99849b80859173fa39338a6c910185e952173f6a1a61526cfa34ab8339c
-fetch https://deb.debian.org/debian/pool/main/q/qemu/qemu-user_10.0.13+ds-0+deb13u1_arm64.deb qemu.deb c73711af02b97cd5e2667e735d9c06890c57165517110ca4e646c95a7083158d
-fetch https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/busybox-static-1.37.0-r31.apk busybox.apk 965777e06b94bf11981d5f4ecdfcd577879f4b0dda544294d1dd3f72b217bc75
 
-has_zstd_erofs() {
+has_erofs_codecs() {
     command -v mkfs.erofs >/dev/null 2>&1 && mkfs.erofs --help 2>&1 | grep -q zstd
 }
 
@@ -28,7 +26,7 @@ fi
 if [ -x "$cache/erofs-bin/mkfs.erofs" ]; then
     export PATH="$cache/erofs-bin:$PATH"
 fi
-if ! has_zstd_erofs; then
+if ! has_erofs_codecs; then
     fetch https://git.kernel.org/pub/scm/linux/kernel/git/xiang/erofs-utils.git/snapshot/erofs-utils-1.9.4.tar.gz \
         erofs-utils-1.9.4.tar.gz 7d135aa2550326a5acf20f53c518aea5a8900015ce50700044e40f818c31dd80
     erofs_src=$(mktemp -d "$cache/erofs-src-XXXXXXXX")
@@ -43,7 +41,7 @@ if ! has_zstd_erofs; then
     install -m755 "$erofs_src/erofs-utils-1.9.4/mkfs/mkfs.erofs" "$cache/erofs-bin/mkfs.erofs"
     rm -rf "$erofs_src"
     export PATH="$cache/erofs-bin:$PATH"
-    has_zstd_erofs || { echo "mkfs.erofs lacks zstd support" >&2; exit 1; }
+    has_erofs_codecs || { echo "mkfs.erofs lacks zstd support" >&2; exit 1; }
 fi
 
 build=$(mktemp -d "$cache/image-XXXXXXXX")

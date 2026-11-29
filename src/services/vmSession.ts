@@ -14,6 +14,7 @@ export interface RunVmSessionOptions {
   readonly diskEntry: DiskEntry;
   readonly assets: RuntimeAssetHandles<FileSystemFileHandle>;
   readonly memoryMiB: number;
+  readonly cpus: number;
   readonly proxy: string;
   readonly cols: number;
   readonly rows: number;
@@ -50,6 +51,7 @@ export async function runVmSession({
   diskEntry,
   assets,
   memoryMiB,
+  cpus,
   proxy,
   cols,
   rows,
@@ -110,6 +112,7 @@ export async function runVmSession({
           assets,
           disk,
           memoryMiB,
+          cpus,
           proxy,
           cols,
           rows,

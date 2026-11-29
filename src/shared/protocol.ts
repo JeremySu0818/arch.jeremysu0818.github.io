@@ -10,6 +10,7 @@ export interface WorkerBootPayload<TDiskHandle, TAssetHandle = TDiskHandle> {
   readonly assets: RuntimeAssetHandles<TAssetHandle>;
   readonly disk: TDiskHandle;
   readonly memoryMiB: number;
+  readonly cpus: number;
   readonly proxy: string;
   readonly cols: number;
   readonly rows: number;

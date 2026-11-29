@@ -38,7 +38,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: artifacts/native
-          key: arch-x86-64-v2-${{ runner.os }}-${{ hashFiles('guest/**', 'scripts/build-engine.sh', 'scripts/manifest.mjs') }}
+          key: arch-x86-64-v3-${{ runner.os }}-${{ hashFiles('guest/**', 'scripts/build-engine.sh', 'scripts/manifest.mjs') }}
       - name: Build Arch userland for the Wasm Linux kernel
         if: steps.runtime.outputs.cache-hit != 'true'
         run: scripts/build-engine.sh

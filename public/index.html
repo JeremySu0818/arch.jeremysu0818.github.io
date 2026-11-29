@@ -102,11 +102,21 @@
             <legend>執行環境</legend>
             <label for="disk">本機磁碟</label>
             <select id="disk"></select>
+            <label for="cpus">CPU 核心</label>
+            <select id="cpus">
+              <option value="auto" selected>自動（2–4 核）</option>
+              <option value="1">1 核</option>
+              <option value="2">2 核</option>
+              <option value="4">4 核</option>
+            </select>
             <label for="memory">記憶體</label>
             <select id="memory">
               <option value="512">512 MiB</option>
               <option value="1024" selected>1024 MiB</option>
               <option value="1536">1536 MiB</option>
+              <option value="2048">2048 MiB</option>
+              <option value="3072">3072 MiB</option>
+              <option value="4096">4096 MiB</option>
             </select>
             <label for="proxy">Wisp 網路代理</label>
             <input

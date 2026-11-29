@@ -1,17 +1,17 @@
 # Arch Linux 瀏覽器終端機
 
-在本機瀏覽器的 Worker 中啟動 Wasm Linux 核心，透過全視窗終端機操作 Arch 官方 x86-64 使用者空間。第一次在「設定」建立磁碟，按「啟動」。登入的 shell 以 root 執行，輸入 `exit` 會同步資料並關機。
+在本機瀏覽器的 Worker 中啟動原生 x86-64 + i386 Wasm Linux 核心，透過全視窗終端機直接操作位於 `/` 的 Arch 官方使用者空間。第一次在「設定」建立磁碟，按「啟動」。登入的 shell 以 root 執行，輸入 `exit` 會同步資料並關機。
 
 ## 執行架構
 
-- 核心採用 unkernel v0.2.0-261127-3b71fa5 的 Wasm Linux。核心的使用者 ABI 是 AArch64。guest init 透過 Linux binfmt_misc 註冊靜態 AArch64 qemu-x86_64，進入 Arch chroot，動態連結器與套件來自 Arch 官方 bootstrap。QEMU user-mode 的 TCG 將 x86-64 程式碼轉為 AArch64，再由 unkernel 的 JIT 轉為 Wasm。開機路徑不需要 PC、BIOS 或 x86 核心。[unkernel 的 x86 技術說明](https://github.com/pithings/unkernel/blob/3b71fa5/.agents/x64.md)
-- GEX 提供直接的 x86-64 至 Wasm 轉譯及獨立實作的 Linux ABI。本專案選擇前述雙層 JIT 以使用 Linux 核心。雙層轉譯有執行成本，沒有離線 AOT 編譯器。相容性受 qemu-user、使用者 ABI 與核心設定限制，特別是架構相依的 ioctl、ptrace 和核心模組。[GEX](https://github.com/HeyPuter/gex) · [QEMU user-mode](https://www.qemu.org/docs/master/user/main.html)
-- 映像採唯讀 EROFS，下載串流通過 SHA-256 驗證後寫入 OPFS。可寫 overlay 位於獨立的 kwdata ext4 磁碟。Worker 以同步檔案 handle 執行區塊 I/O，每個執行中的磁碟持有跨分頁獨占鎖。終端機、核心與下載完成的映像支援離線重啟。
+- 核心採用 [JeremySu0818/unkernel](https://github.com/JeremySu0818/unkernel/releases/tag/v0.2.0-261127-3b71fa5-x64.1)（v0.2.0-261127-3b71fa5-x64.1）的 Wasm Linux，使用單層 x86-64 → Wasm SIMD JIT（x86-64-v3、AES-NI、SHA-NI、PCLMULQDQ、80-bit x87），並透過 `IA32_EMULATION` 原生共存 32-bit i386 執行檔。Arch bootstrap 直接解壓於根目錄 `/`，無須 QEMU、Box64、binfmt_misc 或 chroot。
+- 支援 SMP 多核心（預設自動 2–4 核，可於設定切換），動態連結器與套件來自 Arch 官方 bootstrap。瀏覽器須啟用 WebAssembly JSPI、SIMD、SharedArrayBuffer 與 OPFS。
+- 映像採唯讀 EROFS（`-zzstd,level=6 -C131072`），下載串流通過 SHA-256 驗證後寫入 OPFS。Worker 優先以 `createSyncAccessHandle({ mode: 'read-only' })` 讀取根映像、以 `SyncAccessHandle` 存取 `kwdata` ext4 可寫 overlay，並以微批次 Transferable `ArrayBuffer` 傳遞終端機輸出。終端機、核心與下載完成的映像支援離線重啟。
 - 設定中的 Wisp 代理提供對外 TCP/UDP。留空即停用網路。HTTPS 憑證由 guest 的 TLS 用戶端驗證。GitHub Pages 僅提供靜態檔案。
 
 ## 建置與驗收
 
-Linux x86-64、Node.js 24、GNU tar、curl、fakeroot、zstd、dpkg-deb、gpg、e2fsprogs（mke2fs、e2fsck）、支援 zstd 的 mkfs.erofs（若系統缺少會從固定原始碼自動建置）和 Python 3。使用支援 WebAssembly JSPI、OPFS、Web Locks 與 Service Worker 的瀏覽器，以 HTTPS 或 localhost 開啟。
+Linux x86-64、Node.js 24、GNU tar、curl、fakeroot、zstd、gpg、e2fsprogs（mke2fs、e2fsck）、支援 zstd 的 mkfs.erofs（若系統缺少會從固定原始碼自動建置）和 Python 3。使用支援 WebAssembly JSPI、OPFS、Web Locks 與 Service Worker 的瀏覽器，以 HTTPS 或 localhost 開啟。
 
 ```sh
 npm ci
@@ -20,7 +20,7 @@ npm run quality
 npm run dev
 ```
 
-建置腳本會檢查固定核心、Arch bootstrap、靜態轉譯器和 BusyBox 的 SHA-256。完整發布目錄為 `dist/`。
+建置腳本會檢查固定核心與 Arch bootstrap 的 SHA-256。完整發布目錄為 `dist/`。
 
 ## 網路與資料
 
@@ -30,4 +30,4 @@ npm run dev
 
 ## 授權
 
-本專案採 GPL-2.0-or-later。核心、SDK、轉譯器、BusyBox 和發行版套件各依上游授權。固定來源、版本和摘要見建置腳本與 npm lockfile。
+本專案採 GPL-2.0-or-later。核心、SDK、BusyBox 和發行版套件各依上游授權。固定來源、版本和摘要見建置腳本與 npm lockfile。

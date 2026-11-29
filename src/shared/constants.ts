@@ -13,6 +13,7 @@ export const REQUIRED_RUNTIME_FILES = [
 export type RuntimeAssetName = (typeof REQUIRED_RUNTIME_FILES)[number];
 
 export const STORAGE_KEYS = {
+  cpus: 'arch-cpus',
   fontSize: 'arch-font-size',
   memory: 'arch-memory',
   swReloaded: 'arch-sw-reloaded',

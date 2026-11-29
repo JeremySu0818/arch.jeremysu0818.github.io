@@ -16,6 +16,6 @@
     "outDir": "./.build/tsc/worker",
     "tsBuildInfoFile": "./.build/tsc/worker.tsbuildinfo"
   },
-  "include": ["src/worker/**/*.ts"],
+  "include": ["src/worker/**/*.ts", "src/types/**/*.d.ts"],
   "references": [{ "path": "./tsconfig.shared.json" }]
 }

@@ -33,6 +33,7 @@ function requireEl<T extends HTMLElement>(
 }
 
 const diskSelect = requireEl('disk', HTMLSelectElement);
+const cpusSelect = requireEl('cpus', HTMLSelectElement);
 const memorySelect = requireEl('memory', HTMLSelectElement);
 const proxyInput = requireEl('proxy', HTMLInputElement);
 const fileInput = requireEl('file', HTMLInputElement);
@@ -118,6 +119,7 @@ function update(): void {
     resizeBtn,
     deleteBtn,
     diskSelect,
+    cpusSelect,
     memorySelect,
     proxyInput,
   ]) {
@@ -283,8 +285,29 @@ registerAction(persistBtn, async () => {
   );
 });
 
+function resolveCpus(setting: string): number {
+  if (setting === 'auto') {
+    const hardware = navigator.hardwareConcurrency || 2;
+    return Math.min(4, Math.max(2, hardware));
+  }
+  const parsed = Number(setting);
+  if (!Number.isFinite(parsed) || parsed < 1) return 1;
+  return Math.min(4, Math.floor(parsed));
+}
+
 proxyInput.value = localStorage.getItem(STORAGE_KEYS.wisp) ?? '';
-memorySelect.value = localStorage.getItem(STORAGE_KEYS.memory) ?? '1024';
+const storedCpus = localStorage.getItem(STORAGE_KEYS.cpus) ?? 'auto';
+cpusSelect.value = Array.from(cpusSelect.options).some(
+  (opt) => opt.value === storedCpus,
+)
+  ? storedCpus
+  : 'auto';
+const storedMemory = localStorage.getItem(STORAGE_KEYS.memory) ?? '1024';
+memorySelect.value = Array.from(memorySelect.options).some(
+  (opt) => opt.value === storedMemory,
+)
+  ? storedMemory
+  : '1024';
 
 registerAction(bootBtn, async () => {
   const diskEntry = selectedDisk();
@@ -292,6 +315,7 @@ registerAction(bootBtn, async () => {
   manifest = activeManifest;
   const proxy = validateProxyUrl(proxyInput.value);
   localStorage.setItem(STORAGE_KEYS.wisp, proxy);
+  localStorage.setItem(STORAGE_KEYS.cpus, cpusSelect.value);
   localStorage.setItem(STORAGE_KEYS.memory, memorySelect.value);
   const assets = await cacheRuntime(activeManifest, status);
 
@@ -306,6 +330,7 @@ registerAction(bootBtn, async () => {
       diskEntry,
       assets,
       memoryMiB: Number(memorySelect.value),
+      cpus: resolveCpus(cpusSelect.value),
       proxy,
       cols: term.cols,
       rows: term.rows,
