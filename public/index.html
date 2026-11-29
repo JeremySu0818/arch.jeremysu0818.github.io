@@ -11,12 +11,17 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icons/arch.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="./app.css" />
-    <title data-i18n="app.title">GNU/Arch Linux Terminal</title>
+    <title data-i18n="app.title">Arch Linux</title>
   </head>
   <body>
     <main class="workspace">
       <header>
-        <h1>GNU/Arch Linux <small>x86-64</small></h1>
+        <div class="brand">
+          <h1>Arch Linux <small>x86_64</small></h1>
+          <p class="subtitle" data-i18n="app.subtitle">
+            Runs directly in your browser
+          </p>
+        </div>
         <nav aria-label="Session" data-i18n-aria-label="nav.session">
           <button
             id="boot"

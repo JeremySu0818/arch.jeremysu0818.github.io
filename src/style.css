@@ -134,6 +134,13 @@ header {
   flex-wrap: wrap;
 }
 
+.brand {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
 h1,
 h2 {
   font-size: 1rem;
@@ -143,6 +150,12 @@ h2 {
 h1 {
   color: var(--fg-bright);
   white-space: nowrap;
+}
+
+.subtitle {
+  font-size: 0.75rem;
+  line-height: 1.2;
+  color: var(--fg);
 }
 
 small {

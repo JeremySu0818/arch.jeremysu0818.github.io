@@ -1,8 +1,9 @@
 import { fromLocaleValues } from './fromValues';
 
 export const koCopy = fromLocaleValues([
-  "GNU/Arch Linux 터미널",
-  "{title} — GNU/Arch Linux",
+  "브라우저에서 직접 실행",
+  "Arch Linux",
+  "{title} — Arch Linux",
   "취소",
   "닫기",
   "확인",

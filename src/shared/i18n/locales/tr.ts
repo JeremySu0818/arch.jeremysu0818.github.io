@@ -1,8 +1,9 @@
 import { fromLocaleValues } from './fromValues';
 
 export const trCopy = fromLocaleValues([
-  "GNU/Arch Linux Terminali",
-  "{title} — GNU/Arch Linux",
+  "Doğrudan tarayıcınızda çalışır",
+  "Arch Linux",
+  "{title} — Arch Linux",
   "İptal",
   "Kapat",
   "Tamam",

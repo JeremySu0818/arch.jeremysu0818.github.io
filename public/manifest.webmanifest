@@ -1,7 +1,7 @@
 {
-  "name": "GNU/Arch Linux 終端機",
-  "short_name": "GNU/Arch",
-  "description": "本機 GNU/Arch Linux x86-64 終端機環境",
+  "name": "Arch Linux",
+  "short_name": "Arch Linux",
+  "description": "直接運行在瀏覽器中的 Arch Linux x86_64 環境",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

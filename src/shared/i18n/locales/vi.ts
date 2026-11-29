@@ -1,8 +1,9 @@
 import { fromLocaleValues } from './fromValues';
 
 export const viCopy = fromLocaleValues([
-  "Thiết bị đầu cuối GNU/Arch Linux",
-  "{title} — GNU/Arch Linux",
+  "Chạy trực tiếp trên trình duyệt của bạn",
+  "Arch Linux",
+  "{title} — Arch Linux",
   "Hủy",
   "Đóng",
   "OK",

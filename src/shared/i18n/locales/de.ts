@@ -1,8 +1,9 @@
 import { fromLocaleValues } from './fromValues';
 
 export const deCopy = fromLocaleValues([
-  "GNU/Arch Linux Terminal",
-  "{title} — GNU/Arch Linux",
+  "Läuft direkt in deinem Browser",
+  "Arch Linux",
+  "{title} — Arch Linux",
   "Abbrechen",
   "Schließen",
   "OK",

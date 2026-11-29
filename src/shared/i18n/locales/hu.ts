@@ -1,8 +1,9 @@
 import { fromLocaleValues } from './fromValues';
 
 export const huCopy = fromLocaleValues([
-  "GNU/Arch Linux terminál",
-  "{title} — GNU/Arch Linux",
+  "Közvetlenül a böngésződben fut",
+  "Arch Linux",
+  "{title} — Arch Linux",
   "Mégse",
   "Bezárás",
   "OK",

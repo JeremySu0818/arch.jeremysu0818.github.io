@@ -1,4 +1,5 @@
 export type MessageKey =
+  | 'app.subtitle'
   | 'app.title'
   | 'app.titleWithHost'
   | 'common.cancel'

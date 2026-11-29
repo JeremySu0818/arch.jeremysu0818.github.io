@@ -1,8 +1,9 @@
 import { fromLocaleValues } from './fromValues';
 
 export const csCopy = fromLocaleValues([
-  "Terminál GNU/Arch Linux",
-  "{title} — GNU/Arch Linux",
+  "Běží přímo ve vašem prohlížeči",
+  "Arch Linux",
+  "{title} — Arch Linux",
   "Zrušit",
   "Zavřít",
   "OK",

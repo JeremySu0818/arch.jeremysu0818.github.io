@@ -1,8 +1,9 @@
 import { fromLocaleValues } from './fromValues';
 
 export const hiCopy = fromLocaleValues([
-  "GNU/Arch Linux टर्मिनल",
-  "{title} — GNU/Arch Linux",
+  "सीधे आपके ब्राउज़र में चलता है",
+  "Arch Linux",
+  "{title} — Arch Linux",
   "रद्द करें",
   "बंद करें",
   "ठीक है",

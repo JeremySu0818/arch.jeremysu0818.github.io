@@ -1,8 +1,9 @@
 import { fromLocaleValues } from './fromValues';
 
 export const ptBrCopy = fromLocaleValues([
-  "Terminal GNU/Arch Linux",
-  "{title} — GNU/Arch Linux",
+  "Executa diretamente no seu navegador",
+  "Arch Linux",
+  "{title} — Arch Linux",
   "Cancelar",
   "Fechar",
   "OK",

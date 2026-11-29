@@ -1,8 +1,9 @@
 import { fromLocaleValues } from './fromValues';
 
 export const arCopy = fromLocaleValues([
-  "طرفية GNU/Arch Linux",
-  "{title} — GNU/Arch Linux",
+  "يعمل مباشرة في متصفحك",
+  "Arch Linux",
+  "{title} — Arch Linux",
   "إلغاء",
   "إغلاق",
   "موافق",

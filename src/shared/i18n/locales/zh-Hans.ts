@@ -1,8 +1,9 @@
 import type { Messages } from '../types';
 
 export const zhHansCopy: Messages = {
-  'app.title': 'GNU/Arch Linux 终端',
-  'app.titleWithHost': '{title} — GNU/Arch Linux',
+  'app.subtitle': '直接运行在浏览器中',
+  'app.title': 'Arch Linux',
+  'app.titleWithHost': '{title} — Arch Linux',
   'common.cancel': '取消',
   'common.close': '关闭',
   'common.ok': '确定',

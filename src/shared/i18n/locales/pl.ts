@@ -1,8 +1,9 @@
 import { fromLocaleValues } from './fromValues';
 
 export const plCopy = fromLocaleValues([
-  "Terminal GNU/Arch Linux",
-  "{title} — GNU/Arch Linux",
+  "Działa bezpośrednio w Twojej przeglądarce",
+  "Arch Linux",
+  "{title} — Arch Linux",
   "Anuluj",
   "Zamknij",
   "OK",

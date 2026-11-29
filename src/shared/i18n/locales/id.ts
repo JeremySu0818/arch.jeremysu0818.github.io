@@ -1,8 +1,9 @@
 import { fromLocaleValues } from './fromValues';
 
 export const idCopy = fromLocaleValues([
-  "Terminal GNU/Arch Linux",
-  "{title} — GNU/Arch Linux",
+  "Berjalan langsung di browser Anda",
+  "Arch Linux",
+  "{title} — Arch Linux",
   "Batal",
   "Tutup",
   "OK",

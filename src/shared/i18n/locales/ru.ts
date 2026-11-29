@@ -1,8 +1,9 @@
 import { fromLocaleValues } from './fromValues';
 
 export const ruCopy = fromLocaleValues([
-  "Терминал GNU/Arch Linux",
-  "{title} — GNU/Arch Linux",
+  "Работает прямо в вашем браузере",
+  "Arch Linux",
+  "{title} — Arch Linux",
   "Отмена",
   "Закрыть",
   "ОК",

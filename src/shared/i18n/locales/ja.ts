@@ -1,8 +1,9 @@
 import type { Messages } from '../types';
 
 export const jaCopy: Messages = {
-  'app.title': 'GNU/Arch Linux ターミナル',
-  'app.titleWithHost': '{title} — GNU/Arch Linux',
+  'app.subtitle': 'ブラウザ上で直接動作',
+  'app.title': 'Arch Linux',
+  'app.titleWithHost': '{title} — Arch Linux',
   'common.cancel': 'キャンセル',
   'common.close': '閉じる',
   'common.ok': 'OK',

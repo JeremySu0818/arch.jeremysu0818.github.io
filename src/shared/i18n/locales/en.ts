@@ -1,8 +1,9 @@
 import type { Messages } from '../types';
 
 export const enCopy: Messages = {
-  'app.title': 'GNU/Arch Linux Terminal',
-  'app.titleWithHost': '{title} — GNU/Arch Linux',
+  'app.subtitle': 'Runs directly in your browser',
+  'app.title': 'Arch Linux',
+  'app.titleWithHost': '{title} — Arch Linux',
   'common.cancel': 'Cancel',
   'common.close': 'Close',
   'common.ok': 'OK',
