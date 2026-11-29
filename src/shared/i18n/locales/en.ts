@@ -98,7 +98,6 @@ export const enCopy: Messages = {
   'settings.importDisk': 'Import Disk',
   'settings.install': 'Install App',
   'settings.language': 'Language',
-  'settings.languageAuto': 'Auto',
   'settings.memory': 'Memory',
   'settings.networkHint':
     '. Enter a WSS URL to connect, or leave blank to boot offline.',

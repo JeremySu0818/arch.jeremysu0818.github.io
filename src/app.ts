@@ -17,9 +17,10 @@ import {
 } from './services/vmSession';
 import { STORAGE_KEYS } from './shared/constants';
 import {
-  isLanguageSetting,
-  resolveLocale,
+  getBrowserLanguage,
+  isSupportedLanguage,
   setLocale,
+  type SupportedLanguage,
   t,
 } from './shared/i18n';
 import { type RuntimeManifest } from './shared/manifest';
@@ -74,20 +75,24 @@ let lastTerminalTitle = '';
 let vmSession: VmSessionHandle | null = null;
 let started = 0;
 
-function applyLanguageSetting(raw: string): void {
-  const setting = isLanguageSetting(raw) ? raw : 'auto';
-  languageSelect.value = setting;
-  const browserLanguages = navigator.languages.length
-    ? navigator.languages
-    : [navigator.language];
-  setLocale(resolveLocale(setting, browserLanguages));
+function applyLanguage(lang: SupportedLanguage): void {
+  languageSelect.value = lang;
+  setLocale(lang);
   applyTranslations();
   document.title = lastTerminalTitle
     ? t('app.titleWithHost', { title: lastTerminalTitle })
     : t('app.title');
 }
 
-applyLanguageSetting(localStorage.getItem(STORAGE_KEYS.language) ?? 'auto');
+const browserLanguages = navigator.languages.length
+  ? navigator.languages
+  : [navigator.language];
+applyLanguage(
+  getBrowserLanguage(
+    localStorage.getItem(STORAGE_KEYS.language),
+    browserLanguages,
+  ),
+);
 
 function status(message: string): void {
   statusSpan.textContent = message;
@@ -493,8 +498,9 @@ window.addEventListener('offline', updateConnectionStatus);
 updateConnectionStatus();
 
 languageSelect.addEventListener('change', () => {
+  if (!isSupportedLanguage(languageSelect.value)) return;
   localStorage.setItem(STORAGE_KEYS.language, languageSelect.value);
-  applyLanguageSetting(languageSelect.value);
+  applyLanguage(languageSelect.value);
   updateConnectionStatus();
   if (!running) {
     elapsedSpan.textContent = hasStopped

@@ -1,14 +1,9 @@
 const SUPPORTED_LANGUAGES = ['en', 'ja', 'zh-Hans', 'zh-Hant'] as const;
 
 export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
-export type LanguageSetting = 'auto' | SupportedLanguage;
 
-function isSupportedLanguage(value: string): value is SupportedLanguage {
+export function isSupportedLanguage(value: string): value is SupportedLanguage {
   return (SUPPORTED_LANGUAGES as readonly string[]).includes(value);
-}
-
-export function isLanguageSetting(value: string): value is LanguageSetting {
-  return value === 'auto' || isSupportedLanguage(value);
 }
 
 function matchLanguageTag(tag: string): SupportedLanguage | null {
@@ -34,14 +29,18 @@ function matchLanguageTag(tag: string): SupportedLanguage | null {
   return isSupportedLanguage(base) ? base : null;
 }
 
-export function resolveLocale(
-  setting: LanguageSetting,
+export function getBrowserLanguage(
+  saved: string | null,
   languages: readonly string[],
 ): SupportedLanguage {
-  if (setting !== 'auto') return setting;
+  if (saved && isSupportedLanguage(saved)) {
+    return saved;
+  }
+
   for (const tag of languages) {
     const matched = matchLanguageTag(tag);
     if (matched) return matched;
   }
+
   return 'en';
 }

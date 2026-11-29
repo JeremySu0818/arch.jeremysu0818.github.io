@@ -92,7 +92,6 @@ export const zhHansCopy: Messages = {
   'settings.importDisk': '导入磁盘',
   'settings.install': '安装应用',
   'settings.language': '语言',
-  'settings.languageAuto': '自动',
   'settings.memory': '内存',
   'settings.networkHint': '。输入 WSS 地址以连接，留空则离线启动。',
   'settings.persist': '请求持久存储权限',

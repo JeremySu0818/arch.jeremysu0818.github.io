@@ -92,7 +92,6 @@ export const zhHantCopy: Messages = {
   'settings.importDisk': '匯入磁碟',
   'settings.install': '安裝應用程式',
   'settings.language': '語言',
-  'settings.languageAuto': '自動',
   'settings.memory': '記憶體',
   'settings.networkHint': '。輸入 WSS 網址以連線，留空則離線啟動。',
   'settings.persist': '要求保留本機資料',

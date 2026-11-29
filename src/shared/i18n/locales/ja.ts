@@ -106,7 +106,6 @@ export const jaCopy: Messages = {
   'settings.importDisk': 'ディスクインポート',
   'settings.install': 'アプリをインストール',
   'settings.language': '言語',
-  'settings.languageAuto': '自動',
   'settings.memory': 'メモリ',
   'settings.networkHint':
     '。接続するには WSS URL を入力し、空欄のままにするとオフラインで起動します。',

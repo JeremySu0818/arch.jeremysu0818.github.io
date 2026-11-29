@@ -86,7 +86,6 @@ export type MessageKey =
   | 'settings.importDisk'
   | 'settings.install'
   | 'settings.language'
-  | 'settings.languageAuto'
   | 'settings.memory'
   | 'settings.networkHint'
   | 'settings.persist'
