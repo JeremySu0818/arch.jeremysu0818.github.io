@@ -96,9 +96,8 @@ if (process.env.PAGES_MODE === '1') {
   }
   startServer({ liveReload: false });
 } else {
-  await run(npmCmd, ['run', 'check']);
   await ensureRuntimeArtifacts();
-  await run(npmCmd, ['run', 'release']);
+  await run(npmCmd, ['run', 'quality']);
 
   const { broadcastReload, close } = startServer({ liveReload: true });
 
@@ -116,14 +115,12 @@ if (process.env.PAGES_MODE === '1') {
         if (scopes.has('engine')) {
           console.log('[dev] Engine inputs changed, rebuilding runtime...');
           await ensureRuntimeArtifacts(true);
-          await run(npmCmd, ['run', 'release']);
+          await run(npmCmd, ['run', 'quality']);
           broadcastReload();
           console.log('[dev] Reloaded');
         } else if (scopes.has('app')) {
           console.log('[dev] Source changed, checking and rebuilding...');
-          await run(npmCmd, ['run', 'check']);
-          await run(npmCmd, ['run', 'build']);
-          await run(process.execPath, ['scripts/verify-release.mjs']);
+          await run(npmCmd, ['run', 'quality']);
           broadcastReload();
           console.log('[dev] Reloaded');
         }

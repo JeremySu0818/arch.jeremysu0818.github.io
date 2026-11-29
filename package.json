@@ -10,9 +10,9 @@
     "lint:fix": "eslint . --fix --max-warnings 0",
     "typecheck": "tsc -b",
     "deadcode": "knip",
-    "check": "npm run lint && npm run typecheck",
+    "check": "npm run lint && npm run typecheck && npm run deadcode",
     "release": "npm run build && node scripts/verify-release.mjs",
-    "quality": "npm run lint && npm run typecheck && npm run deadcode && npm run release"
+    "quality": "npm run check && npm run release"
   },
   "knip": {
     "entry": [
