@@ -1,4 +1,4 @@
-export const SUPPORTED_LANGUAGES = [
+const SUPPORTED_LANGUAGES = [
   'ar',
   'cs',
   'de',

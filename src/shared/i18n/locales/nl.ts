@@ -89,7 +89,7 @@ export const nlCopy = fromLocaleValues([
   'App installeren',
   'Taal',
   'Geheugen',
-  '. Voer een WSS-adres in om verbinding te maken, of laat het leeg om offline te starten.',
+  '. Laat leeg om de standaardproxy te gebruiken, of voer een eigen WSS-adres in.',
   'Permanente opslag aanvragen',
   'Wisp-proxy',
   'Schijf vergroten',

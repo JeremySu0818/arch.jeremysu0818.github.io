@@ -93,7 +93,7 @@ export const zhHansCopy: Messages = {
   'settings.install': '安装应用',
   'settings.language': '语言',
   'settings.memory': '内存',
-  'settings.networkHint': '。输入 WSS 地址以连接，留空则离线启动。',
+  'settings.networkHint': '。留空将使用默认代理；也可输入自定义 WSS 地址覆盖。',
   'settings.persist': '请求持久存储权限',
   'settings.proxy': 'Wisp 网络代理',
   'settings.resizeDisk': '扩展容量',

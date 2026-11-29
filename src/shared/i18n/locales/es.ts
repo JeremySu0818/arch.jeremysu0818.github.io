@@ -89,7 +89,7 @@ export const esCopy = fromLocaleValues([
   'Instalar aplicación',
   'Idioma',
   'Memoria',
-  '. Introduce una URL WSS para conectarte o déjala vacía para iniciar sin conexión.',
+  '. Déjala vacía para usar el proxy predeterminado o introduce una URL WSS personalizada.',
   'Solicitar almacenamiento persistente',
   'Proxy Wisp',
   'Ampliar disco',

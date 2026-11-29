@@ -89,7 +89,7 @@ export const deCopy = fromLocaleValues([
   'App installieren',
   'Sprache',
   'Arbeitsspeicher',
-  '. Gib eine WSS-Adresse ein, um eine Verbindung herzustellen, oder lasse das Feld leer, um offline zu starten.',
+  '. Leer lassen, um den Standardproxy zu verwenden, oder eine eigene WSS-Adresse eingeben.',
   'Dauerhaften Speicher anfordern',
   'Wisp-Proxy',
   'Datenträger vergrößern',

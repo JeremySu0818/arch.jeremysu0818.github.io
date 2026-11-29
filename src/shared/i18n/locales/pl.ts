@@ -89,7 +89,7 @@ export const plCopy = fromLocaleValues([
   'Zainstaluj aplikację',
   'Język',
   'Pamięć',
-  '. Wpisz adres WSS, aby się połączyć, albo pozostaw go pusty, aby uruchomić system offline.',
+  '. Pozostaw puste, aby użyć domyślnego proxy, lub wpisz własny adres WSS.',
   'Poproś o trwałe przechowywanie danych',
   'Proxy Wisp',
   'Powiększ dysk',

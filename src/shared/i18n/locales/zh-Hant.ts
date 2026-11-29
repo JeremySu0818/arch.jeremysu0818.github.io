@@ -93,7 +93,7 @@ export const zhHantCopy: Messages = {
   'settings.install': '安裝應用程式',
   'settings.language': '語言',
   'settings.memory': '記憶體',
-  'settings.networkHint': '。輸入 WSS 網址以連線，留空則離線啟動。',
+  'settings.networkHint': '。留白會使用預設代理；也可輸入自訂 WSS 網址覆蓋。',
   'settings.persist': '要求保留本機資料',
   'settings.proxy': 'Wisp 網路代理',
   'settings.resizeDisk': '擴充容量',

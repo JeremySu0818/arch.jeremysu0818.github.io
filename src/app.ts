@@ -15,7 +15,7 @@ import {
   validateProxyUrl,
   type VmSessionHandle,
 } from './services/vmSession';
-import { STORAGE_KEYS } from './shared/constants';
+import { DEFAULT_WISP_PROXY, STORAGE_KEYS } from './shared/constants';
 import {
   getBrowserLanguage,
   isSupportedLanguage,
@@ -331,7 +331,8 @@ function resolveCpus(setting: string): number {
   return Math.min(4, Math.floor(parsed));
 }
 
-proxyInput.value = localStorage.getItem(STORAGE_KEYS.wisp) ?? '';
+const storedProxy = localStorage.getItem(STORAGE_KEYS.wisp) ?? '';
+proxyInput.value = storedProxy === DEFAULT_WISP_PROXY ? '' : storedProxy;
 const storedCpus = localStorage.getItem(STORAGE_KEYS.cpus) ?? 'auto';
 cpusSelect.value = Array.from(cpusSelect.options).some(
   (opt) => opt.value === storedCpus,
@@ -349,8 +350,13 @@ registerAction(bootBtn, async () => {
   const diskEntry = selectedDisk();
   const activeManifest = manifest ?? (await loadManifest());
   manifest = activeManifest;
-  const proxy = validateProxyUrl(proxyInput.value);
-  localStorage.setItem(STORAGE_KEYS.wisp, proxy);
+  const customProxy = validateProxyUrl(proxyInput.value);
+  const proxy = customProxy || DEFAULT_WISP_PROXY;
+  if (customProxy) {
+    localStorage.setItem(STORAGE_KEYS.wisp, customProxy);
+  } else {
+    localStorage.removeItem(STORAGE_KEYS.wisp);
+  }
   localStorage.setItem(STORAGE_KEYS.cpus, cpusSelect.value);
   localStorage.setItem(STORAGE_KEYS.memory, memorySelect.value);
   const assets = await cacheRuntime(activeManifest, status);

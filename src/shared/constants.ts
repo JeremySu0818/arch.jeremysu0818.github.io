@@ -3,6 +3,7 @@ export const SHELL_CACHE_PREFIX = 'arch-shell-';
 export const RUNTIME_ASSETS_DIR = 'arch-runtime-assets';
 export const DISKS_DIR = 'arch-native-disks';
 export const DISK_LOCK_PREFIX = 'arch-disk:';
+export const DEFAULT_WISP_PROXY = 'wss://relay.jeremytw.qzz.io';
 
 export const REQUIRED_RUNTIME_FILES = [
   'unkernel.wasm',

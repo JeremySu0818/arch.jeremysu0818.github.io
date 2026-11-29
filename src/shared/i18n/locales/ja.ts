@@ -108,7 +108,7 @@ export const jaCopy: Messages = {
   'settings.language': '言語',
   'settings.memory': 'メモリ',
   'settings.networkHint':
-    '。接続するには WSS URL を入力し、空欄のままにするとオフラインで起動します。',
+    '。空欄なら既定のプロキシを使います。独自の WSS URL を入力して上書きできます。',
   'settings.persist': 'ローカルデータの永続化を要求',
   'settings.proxy': 'Wisp プロキシ',
   'settings.resizeDisk': '容量拡張',

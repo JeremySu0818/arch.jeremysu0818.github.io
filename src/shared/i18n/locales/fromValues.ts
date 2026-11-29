@@ -4,15 +4,17 @@ import type { MessageKey, Messages } from '../types';
 const messageKeys = Object.keys(enCopy) as MessageKey[];
 
 export function fromLocaleValues<
-  const Values extends readonly string[] & { readonly length: 125 },
->(values: Values): Messages {
+  const Values extends readonly string[],
+>(
+  values: Values & { readonly length: Values['length'] & 125 },
+): Messages {
   if (values.length !== messageKeys.length) {
     throw new Error(
-      'Locale has ' +
-        values.length +
-        ' messages; expected ' +
-        messageKeys.length +
-        '.',
+      JSON.stringify({
+        message: 'Locale message count mismatch',
+        actual: values.length,
+        expected: messageKeys.length,
+      }),
     );
   }
 

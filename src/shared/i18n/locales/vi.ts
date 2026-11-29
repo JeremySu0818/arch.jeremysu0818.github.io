@@ -89,7 +89,7 @@ export const viCopy = fromLocaleValues([
   'Cài đặt ứng dụng',
   'Ngôn ngữ',
   'Bộ nhớ',
-  '. Nhập địa chỉ WSS để kết nối hoặc để trống để khởi động ngoại tuyến.',
+  '. Để trống để dùng proxy mặc định, hoặc nhập URL WSS tùy chỉnh.',
   'Yêu cầu lưu trữ bền vững',
   'Proxy Wisp',
   'Mở rộng ổ đĩa',

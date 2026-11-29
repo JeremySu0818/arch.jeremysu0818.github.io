@@ -89,7 +89,7 @@ export const frCopy = fromLocaleValues([
   'Installer l’application',
   'Langue',
   'Mémoire',
-  '. Saisissez une adresse WSS pour vous connecter, ou laissez ce champ vide pour démarrer hors ligne.',
+  '. Laissez le champ vide pour utiliser le proxy par défaut, ou saisissez une URL WSS personnalisée.',
   'Demander le stockage persistant',
   'Proxy Wisp',
   'Agrandir le disque',

@@ -89,7 +89,7 @@ export const itCopy = fromLocaleValues([
   'Installa app',
   'Lingua',
   'Memoria',
-  '. Inserisci un URL WSS per connetterti oppure lascialo vuoto per avviare offline.',
+  '. Lascia vuoto per usare il proxy predefinito oppure inserisci un URL WSS personalizzato.',
   'Richiedi archiviazione persistente',
   'Proxy Wisp',
   'Espandi disco',

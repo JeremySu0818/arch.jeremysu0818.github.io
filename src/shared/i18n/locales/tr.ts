@@ -89,7 +89,7 @@ export const trCopy = fromLocaleValues([
   'Uygulamayı Yükle',
   'Dil',
   'Bellek',
-  '. Bağlanmak için bir WSS adresi girin veya çevrimdışı başlatmak için boş bırakın.',
+  '. Varsayılan proxy için boş bırakın veya özel bir WSS adresi girin.',
   'Kalıcı Depolama İste',
   'Wisp Proxy',
   'Diski Genişlet',

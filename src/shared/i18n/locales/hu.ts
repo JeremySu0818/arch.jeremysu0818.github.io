@@ -89,7 +89,7 @@ export const huCopy = fromLocaleValues([
   'Alkalmazás telepítése',
   'Nyelv',
   'Memória',
-  '. Csatlakozáshoz adjon meg egy WSS-címet, vagy hagyja üresen az offline indításhoz.',
+  '. Hagyja üresen az alapértelmezett proxy használatához, vagy adjon meg saját WSS-címet.',
   'Tartós tárhely kérése',
   'Wisp-proxy',
   'Lemez bővítése',

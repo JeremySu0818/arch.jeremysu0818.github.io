@@ -100,7 +100,7 @@ export const enCopy: Messages = {
   'settings.language': 'Language',
   'settings.memory': 'Memory',
   'settings.networkHint':
-    '. Enter a WSS URL to connect, or leave blank to boot offline.',
+    '. Leave blank to use the default relay, or enter a custom WSS URL.',
   'settings.persist': 'Request Persistent Storage',
   'settings.proxy': 'Wisp Proxy',
   'settings.resizeDisk': 'Resize Disk',

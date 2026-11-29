@@ -89,7 +89,7 @@ export const ptBrCopy = fromLocaleValues([
   'Instalar aplicativo',
   'Idioma',
   'Memória',
-  '. Digite um endereço WSS para conectar ou deixe em branco para inicializar offline.',
+  '. Deixe em branco para usar o proxy padrão ou insira uma URL WSS personalizada.',
   'Solicitar armazenamento persistente',
   'Proxy Wisp',
   'Expandir disco',

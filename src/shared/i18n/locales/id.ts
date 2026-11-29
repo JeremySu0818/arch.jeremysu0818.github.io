@@ -89,7 +89,7 @@ export const idCopy = fromLocaleValues([
   'Instal Aplikasi',
   'Bahasa',
   'Memori',
-  '. Masukkan URL WSS untuk terhubung, atau biarkan kosong untuk boot offline.',
+  '. Kosongkan untuk memakai proxy default, atau masukkan URL WSS khusus.',
   'Minta Penyimpanan Persisten',
   'Proxy Wisp',
   'Perbesar Disk',

@@ -89,7 +89,7 @@ export const csCopy = fromLocaleValues([
   'Nainstalovat aplikaci',
   'Jazyk',
   'Paměť',
-  '. Zadejte adresu WSS pro připojení nebo ji nechte prázdnou a spusťte systém offline.',
+  '. Ponechte pole prázdné pro výchozí proxy, nebo zadejte vlastní adresu WSS.',
   'Požádat o trvalé úložiště',
   'Proxy Wisp',
   'Změnit velikost disku',
