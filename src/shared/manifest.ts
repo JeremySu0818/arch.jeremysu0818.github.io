@@ -1,4 +1,5 @@
 import { REQUIRED_RUNTIME_FILES, type RuntimeAssetName } from './constants';
+import { t } from './i18n';
 
 export interface RuntimeManifestFile {
   readonly name: RuntimeAssetName;
@@ -30,7 +31,7 @@ function validateManifestEntry(
     !Number.isSafeInteger(entry.bytes) ||
     entry.bytes <= 0
   ) {
-    throw new Error(`清單缺少有效的 ${name}。`);
+    throw new Error(t('manifest.invalidField', { name }));
   }
   return {
     name,
@@ -50,7 +51,7 @@ export function parseRuntimeManifest(raw: unknown): RuntimeManifest {
     !Array.isArray(raw.files) ||
     raw.files.length !== REQUIRED_RUNTIME_FILES.length
   ) {
-    throw new Error('不支援的執行環境清單。');
+    throw new Error(t('manifest.unsupported'));
   }
 
   const files = REQUIRED_RUNTIME_FILES.map((name) =>

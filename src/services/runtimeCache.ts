@@ -4,6 +4,7 @@ import {
   RUNTIME_CACHE_NAME,
   type RuntimeAssetName,
 } from '../shared/constants';
+import { t } from '../shared/i18n';
 import {
   parseRuntimeManifest,
   type RuntimeManifest,
@@ -14,7 +15,9 @@ import { type RuntimeAssetHandles } from '../shared/protocol';
 export async function loadManifest(): Promise<RuntimeManifest> {
   const response = await fetch('./runtime/manifest.json');
   if (!response.ok) {
-    throw new Error(`執行環境清單無法載入（HTTP ${String(response.status)}）。`);
+    throw new Error(
+      t('runtime.manifestLoadFailed', { status: String(response.status) }),
+    );
   }
   return parseRuntimeManifest(await response.json());
 }
@@ -27,10 +30,15 @@ async function verifiedStream(
     cache: 'no-cache',
   });
   if (!response.ok) {
-    throw new Error(`下載 ${entry.name} 失敗（HTTP ${String(response.status)}）。`);
+    throw new Error(
+      t('runtime.downloadFailed', {
+        name: entry.name,
+        status: String(response.status),
+      }),
+    );
   }
   if (!response.body) {
-    throw new Error(`下載 ${entry.name} 失敗（無回應串流）。`);
+    throw new Error(t('runtime.noResponseStream', { name: entry.name }));
   }
   const hash = await createSHA256();
   hash.init();
@@ -41,7 +49,9 @@ async function verifiedStream(
       transform(chunk, controller) {
         bytes += chunk.byteLength;
         if (bytes > entry.bytes) {
-          throw new Error(`${entry.name} 超過清單大小。`);
+          throw new Error(
+            t('runtime.exceedsManifestSize', { name: entry.name }),
+          );
         }
         hash.update(chunk);
         const percent = Math.floor((100 * bytes) / entry.bytes);
@@ -53,7 +63,7 @@ async function verifiedStream(
       },
       flush() {
         if (bytes !== entry.bytes || hash.digest('hex') !== entry.sha256) {
-          throw new Error(`${entry.name} 完整性校驗失敗。`);
+          throw new Error(t('runtime.integrityFailed', { name: entry.name }));
         }
       },
     }),

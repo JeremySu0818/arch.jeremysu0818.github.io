@@ -8,6 +8,7 @@ import {
   wispBackend,
 } from 'unkernel/web';
 import { validateExt4 } from '../shared/ext4';
+import { setLocale, t } from '../shared/i18n';
 import {
   type WorkerBootPayload,
   type WorkerCommand,
@@ -28,7 +29,7 @@ function transferChunk(
 ): number {
   if (!(view.buffer instanceof SharedArrayBuffer)) {
     const bytes = handle[method](view.subarray(done), { at });
-    if (!bytes) throw new Error('OPFS 區塊存取失敗。');
+    if (!bytes) throw new Error(t('worker.opfsFailed'));
     return bytes;
   }
   const chunk = scratch.subarray(
@@ -39,7 +40,7 @@ function transferChunk(
     chunk.set(view.subarray(done, done + chunk.length));
   }
   const bytes = handle[method](chunk, { at });
-  if (!bytes) throw new Error('OPFS 區塊存取失敗。');
+  if (!bytes) throw new Error(t('worker.opfsFailed'));
   if (method === 'read') {
     view.set(chunk.subarray(0, bytes), done);
   }
@@ -103,7 +104,7 @@ class RootImage implements BlockDevice {
         offset,
         this.size,
         views,
-        '根映像讀取超出範圍。',
+        t('worker.rootOutOfBounds'),
       );
       return;
     }
@@ -111,7 +112,7 @@ class RootImage implements BlockDevice {
   }
 
   write(): void {
-    throw new Error('根映像為唯讀。');
+    throw new Error(t('worker.rootReadOnly'));
   }
 
   close(): void {
@@ -123,7 +124,7 @@ class RootImage implements BlockDevice {
     let cursor = offset;
     for (const view of views) {
       if (cursor + view.length > this.size) {
-        throw new Error('根映像讀取超出範圍。');
+        throw new Error(t('worker.rootOutOfBounds'));
       }
       let copied = 0;
       while (copied < view.length) {
@@ -145,13 +146,13 @@ class RootImage implements BlockDevice {
       this.chunks.set(index, cached);
       return cached;
     }
-    if (!this.file) throw new Error('根映像無法讀取。');
+    if (!this.file) throw new Error(t('worker.rootUnreadable'));
     const chunk = new Uint8Array(
       this.reader.readAsArrayBuffer(
         this.file.slice(index * chunkSize, (index + 1) * chunkSize),
       ),
     );
-    if (!chunk.length) throw new Error('根映像讀取失敗。');
+    if (!chunk.length) throw new Error(t('worker.rootReadFailed'));
     if (this.chunks.size >= 64) {
       const oldest = this.chunks.keys().next().value;
       if (oldest !== undefined) this.chunks.delete(oldest);
@@ -180,7 +181,7 @@ class DataDisk extends FlushTracker implements BlockDevice {
       offset,
       this.size,
       views,
-      '資料磁碟存取超出範圍。',
+      t('worker.dataOutOfBounds'),
     );
   }
 
@@ -191,7 +192,7 @@ class DataDisk extends FlushTracker implements BlockDevice {
       offset,
       this.size,
       views,
-      '資料磁碟存取超出範圍。',
+      t('worker.dataOutOfBounds'),
     );
   }
 
@@ -307,6 +308,7 @@ async function handleCommand(
     vm?.resize(command.cols, command.rows);
     return;
   }
+  setLocale(command.locale);
   try {
     const result = await run(command);
     flushOutput();

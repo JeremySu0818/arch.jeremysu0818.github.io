@@ -7,6 +7,7 @@ import { WebLinksAddon } from '@xterm/addon-web-links';
 import { WebglAddon } from '@xterm/addon-webgl';
 import { Terminal } from '@xterm/xterm';
 import { STORAGE_KEYS } from '../shared/constants';
+import { t } from '../shared/i18n';
 
 export interface CreateTerminalOptions {
   readonly container: HTMLElement;
@@ -547,20 +548,20 @@ export function createTerminal({
     const text = term.getSelection();
     if (!text) return false;
     const copied = await writeClipboardText(term, text);
-    if (!copied) onStatus?.('無法寫入剪貼簿，請檢查瀏覽器權限。');
+    if (!copied) onStatus?.(t('terminal.clipboardWriteFailed'));
     return copied;
   };
 
   const pasteFromClipboard = async (): Promise<void> => {
     if (typeof navigator.clipboard.readText !== 'function') {
-      onStatus?.('瀏覽器不支援直接讀取剪貼簿，請使用右鍵或瀏覽器貼上。');
+      onStatus?.(t('terminal.clipboardReadUnsupported'));
       return;
     }
     try {
       const text = await navigator.clipboard.readText();
       if (text) term.paste(text);
     } catch {
-      onStatus?.('無法讀取剪貼簿，請允許剪貼簿權限後再試。');
+      onStatus?.(t('terminal.clipboardReadFailed'));
     } finally {
       term.focus();
     }

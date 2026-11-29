@@ -2,6 +2,7 @@ import { createSHA256 } from 'hash-wasm';
 import { readKwsparse } from 'unkernel/web';
 import { DISK_LOCK_PREFIX, DISKS_DIR } from '../shared/constants';
 import { validateExt4 } from '../shared/ext4';
+import { t } from '../shared/i18n';
 
 export interface DiskMetadata {
   readonly id: string;
@@ -67,7 +68,7 @@ export async function exclusive<T>(
     { ifAvailable: true },
     (lock) => {
       if (!lock) {
-        throw new Error('這顆磁碟正由另一個分頁使用。請先關閉該環境。');
+        throw new Error(t('disk.inUse'));
       }
       return task();
     },
@@ -105,7 +106,7 @@ export async function createDisk(
 ): Promise<DiskMetadata> {
   const image = await readKwsparse(await template.arrayBuffer());
   if (image.size !== expectedSize) {
-    throw new Error('磁碟範本容量與清單不符。');
+    throw new Error(t('disk.templateSizeMismatch'));
   }
   const dir = await diskDirectory();
   const id = crypto.randomUUID();
@@ -158,7 +159,7 @@ async function writeBatchedStream(
       if (done) break;
       written += value.byteLength;
       if (expectedBytes && written > expectedBytes) {
-        throw new Error('映像超過宣告大小。');
+        throw new Error(t('disk.imageExceedsDeclaredSize'));
       }
       for (let offset = 0; offset < value.byteLength; ) {
         const count = Math.min(
@@ -224,10 +225,10 @@ export async function importDisk(
       },
     );
     if (expectedHash && hash.digest('hex') !== expectedHash) {
-      throw new Error('映像 SHA-256 校驗失敗，已捨棄下載。');
+      throw new Error(t('disk.sha256Failed'));
     }
     if (expectedBytes && written !== expectedBytes) {
-      throw new Error('映像下載不完整。');
+      throw new Error(t('disk.downloadIncomplete'));
     }
     await writer.close();
     writer = null;
@@ -254,7 +255,7 @@ export async function resizeDisk(
   size: number,
 ): Promise<void> {
   if (!Number.isSafeInteger(size) || size <= disk.bytes) {
-    throw new Error('新容量必須大於目前容量。');
+    throw new Error(t('disk.newSizeMustBeLarger'));
   }
   await exclusive(disk.id, async () => {
     const handle = await (await diskDirectory()).getFileHandle(disk.file);

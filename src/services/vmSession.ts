@@ -1,3 +1,4 @@
+import { getLocale, t } from '../shared/i18n';
 import {
   type RuntimeAssetHandles,
   type WorkerCommand,
@@ -32,10 +33,10 @@ export function validateProxyUrl(rawProxy: string): string {
     location.hostname,
   );
   if (url.protocol !== 'wss:' && !(isLocalHost && url.protocol === 'ws:')) {
-    throw new Error('請使用安全的 wss:// 網路代理。');
+    throw new Error(t('vm.insecureProxy'));
   }
   if (url.username || url.password) {
-    throw new Error('代理網址不可包含使用者密碼。');
+    throw new Error(t('vm.proxyCredentialsForbidden'));
   }
   return proxy;
 }
@@ -91,7 +92,10 @@ export async function runVmSession({
               if (data.code !== 0) {
                 reject(
                   new Error(
-                    `核心已停止（${String(data.code)}）${data.reason}`,
+                    t('vm.kernelStopped', {
+                      code: String(data.code),
+                      reason: data.reason,
+                    }),
                   ),
                 );
               } else {
@@ -102,10 +106,10 @@ export async function runVmSession({
           }
         };
         worker.onerror = (event) => {
-          reject(new Error(event.message || '核心 Worker 中止。'));
+          reject(new Error(event.message || t('vm.workerAborted')));
         };
         worker.onmessageerror = () => {
-          reject(new Error('核心 Worker 訊息無法解析。'));
+          reject(new Error(t('vm.workerMessageUnreadable')));
         };
         postCommand(worker, {
           type: 'boot',
@@ -116,6 +120,7 @@ export async function runVmSession({
           proxy,
           cols,
           rows,
+          locale: getLocale(),
         });
       });
     } finally {

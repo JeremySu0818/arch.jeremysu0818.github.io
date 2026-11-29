@@ -16,9 +16,16 @@ import {
   type VmSessionHandle,
 } from './services/vmSession';
 import { STORAGE_KEYS } from './shared/constants';
+import {
+  isLanguageSetting,
+  resolveLocale,
+  setLocale,
+  t,
+} from './shared/i18n';
 import { type RuntimeManifest } from './shared/manifest';
 import './style.css';
 import { tuiConfirm, tuiPrompt } from './ui/dialog';
+import { applyTranslations } from './ui/i18nDom';
 import { createTerminal } from './ui/terminal';
 
 function requireEl<T extends HTMLElement>(
@@ -27,11 +34,12 @@ function requireEl<T extends HTMLElement>(
 ): T {
   const el = document.getElementById(id);
   if (!(el instanceof ctor)) {
-    throw new Error(`找不到介面元素 #${id}`);
+    throw new Error(t('error.missingElement', { id }));
   }
   return el;
 }
 
+const languageSelect = requireEl('language', HTMLSelectElement);
 const diskSelect = requireEl('disk', HTMLSelectElement);
 const cpusSelect = requireEl('cpus', HTMLSelectElement);
 const memorySelect = requireEl('memory', HTMLSelectElement);
@@ -61,8 +69,25 @@ let manifest: RuntimeManifest | undefined;
 let startError: Error | null = null;
 let running = false;
 let busy = false;
+let hasStopped = false;
+let lastTerminalTitle = '';
 let vmSession: VmSessionHandle | null = null;
 let started = 0;
+
+function applyLanguageSetting(raw: string): void {
+  const setting = isLanguageSetting(raw) ? raw : 'auto';
+  languageSelect.value = setting;
+  const browserLanguages = navigator.languages.length
+    ? navigator.languages
+    : [navigator.language];
+  setLocale(resolveLocale(setting, browserLanguages));
+  applyTranslations();
+  document.title = lastTerminalTitle
+    ? t('app.titleWithHost', { title: lastTerminalTitle })
+    : t('app.title');
+}
+
+applyLanguageSetting(localStorage.getItem(STORAGE_KEYS.language) ?? 'auto');
 
 function status(message: string): void {
   statusSpan.textContent = message;
@@ -96,7 +121,10 @@ const term = createTerminal({
   keyButtons: document.querySelectorAll<HTMLButtonElement>('[data-key]'),
   onStatus: status,
   onTitle: (title) => {
-    document.title = title ? `${title} — GNU/Arch Linux` : 'GNU/Arch Linux 終端機';
+    lastTerminalTitle = title;
+    document.title = title
+      ? t('app.titleWithHost', { title })
+      : t('app.title');
   },
 });
 
@@ -140,7 +168,7 @@ async function refresh(): Promise<void> {
   list = await disks();
   diskSelect.replaceChildren();
   if (!list.length) {
-    diskSelect.add(new Option('尚未建立磁碟', ''));
+    diskSelect.add(new Option(t('disk.noneOption'), ''));
   }
   for (const disk of list) {
     const gib = (disk.bytes / 1024 ** 3).toFixed(1);
@@ -160,7 +188,7 @@ async function refresh(): Promise<void> {
 
 function selectedDisk(): DiskEntry {
   const found = list.find((disk) => disk.id === diskSelect.value);
-  if (!found) throw new Error('尚未選擇本機磁碟。');
+  if (!found) throw new Error(t('error.noDiskSelected'));
   return found;
 }
 
@@ -191,17 +219,21 @@ function registerAction(
 function reportImportProgress({ received, written }: ImportProgress): void {
   const mib = (received / 1024 ** 2).toFixed(0);
   const gib = (written / 1024 ** 3).toFixed(2);
-  status(`寫入本機磁碟: ${mib} MiB 讀入 / ${gib} GiB 寫入`);
+  status(t('status.importProgress', { gib, mib }));
 }
 
 registerAction(createBtn, async () => {
   if (startError) throw startError;
   manifest ??= await loadManifest();
-  const name = await tuiPrompt('建立磁碟', '為本機環境命名', 'Arch Linux');
+  const name = await tuiPrompt(
+    t('dialog.createDiskTitle'),
+    t('dialog.createDiskMessage'),
+    'Arch Linux',
+  );
   if (!name?.trim()) return;
   const { quota = 0, usage = 0 } = await navigator.storage.estimate();
   if (quota - usage < manifest.diskBytes) {
-    throw new Error('可用配額不足以建立資料磁碟。');
+    throw new Error(t('error.insufficientQuotaCreate'));
   }
   await navigator.storage.persist();
   const assets = await cacheRuntime(manifest, status);
@@ -212,7 +244,7 @@ registerAction(createBtn, async () => {
   );
   await refresh();
   diskSelect.value = disk.id;
-  status('本機磁碟已建立，開機檔案已完成離線快取。');
+  status(t('status.diskCreated'));
 });
 
 importBtn.onclick = () => {
@@ -233,7 +265,7 @@ fileInput.onchange = () => {
       });
       await refresh();
       diskSelect.value = disk.id;
-      status('磁碟匯入完成。');
+      status(t('status.diskImported'));
     } catch (error) {
       fail(error);
     } finally {
@@ -246,43 +278,42 @@ fileInput.onchange = () => {
 
 registerAction(exportBtn, async () => {
   await exportDisk(selectedDisk());
-  status('已啟動本機磁碟匯出。');
+  status(t('status.diskExportStarted'));
 });
 
 registerAction(deleteBtn, async () => {
   const disk = selectedDisk();
   if (
-    await tuiConfirm('刪除磁碟', `永久刪除「${disk.name}」？此操作無法復原。`)
+    await tuiConfirm(
+      t('dialog.deleteDiskTitle'),
+      t('dialog.deleteDiskMessage', { name: disk.name }),
+    )
   ) {
     await removeDisk(disk);
-    status('本機磁碟已刪除。');
+    status(t('status.diskDeleted'));
   }
 });
 
 registerAction(resizeBtn, async () => {
   const disk = selectedDisk();
   const input = await tuiPrompt(
-    '擴充容量',
-    '新磁碟容量（GiB，只能擴充；下次開機會擴充 ext4 檔案系統）',
+    t('dialog.resizeDiskTitle'),
+    t('dialog.resizeDiskMessage'),
     String(Math.ceil(disk.bytes / 1024 ** 3) + 2),
   );
   if (input === null) return;
   const size = Number(input) * 1024 ** 3;
   const { usage = 0, quota = 0 } = await navigator.storage.estimate();
   if (size - disk.bytes > quota - usage) {
-    throw new Error('可用儲存配額不足。');
+    throw new Error(t('error.insufficientQuota'));
   }
   await resizeDisk(disk, size);
-  status('磁碟已擴充。');
+  status(t('status.diskResized'));
 });
 
 registerAction(persistBtn, async () => {
   const granted = await navigator.storage.persist();
-  status(
-    granted
-      ? '瀏覽器已允許保留網站資料。請仍定期匯出備份。'
-      : '瀏覽器未授予持久儲存權限，請定期匯出備份。',
-  );
+  status(granted ? t('status.persistGranted') : t('status.persistDenied'));
 });
 
 function resolveCpus(setting: string): number {
@@ -323,7 +354,7 @@ registerAction(bootBtn, async () => {
   running = true;
   update();
   term.reset();
-  status(`正在啟動 ${diskEntry.name}`);
+  status(t('status.booting', { name: diskEntry.name }));
 
   try {
     await runVmSession({
@@ -338,20 +369,21 @@ registerAction(bootBtn, async () => {
         vmSession = handle;
       },
       onStarted: () => {
-        status(`${diskEntry.name} [執行中]`);
+        status(t('status.running', { name: diskEntry.name }));
         term.focus();
       },
       onOutput: (bytes) => {
         term.write(bytes);
       },
       onExitClean: () => {
-        status('環境已結束，現在可管理磁碟。');
+        status(t('status.exitedClean'));
       },
     });
   } finally {
     vmSession = null;
     running = false;
-    elapsedSpan.textContent = '已停止';
+    hasStopped = true;
+    elapsedSpan.textContent = t('elapsed.stopped');
     update();
   }
 });
@@ -360,10 +392,7 @@ powerBtn.onclick = () => {
   void (async () => {
     if (
       running &&
-      (await tuiConfirm(
-        '關機',
-        '儲存工作並回到登入 shell 後，按確定以 exit 正常關機。',
-      ))
+      (await tuiConfirm(t('dialog.powerTitle'), t('dialog.powerMessage')))
     ) {
       term.input('\x03exit\r', true);
     }
@@ -428,7 +457,7 @@ window.addEventListener('keydown', (event) => {
 
 window.addEventListener('error', () => {
   if (running) {
-    status('引擎發生錯誤。請重新載入頁面以釋放磁碟，再檢查環境。');
+    status(t('status.engineError'));
     powerBtn.disabled = true;
   }
 });
@@ -455,16 +484,36 @@ installBtn.onclick = () => {
 };
 
 function updateConnectionStatus(): void {
-  connectionSpan.textContent = navigator.onLine ? '網路可用' : '裝置離線';
+  connectionSpan.textContent = navigator.onLine
+    ? t('connection.online')
+    : t('connection.offline');
 }
 window.addEventListener('online', updateConnectionStatus);
 window.addEventListener('offline', updateConnectionStatus);
 updateConnectionStatus();
 
+languageSelect.addEventListener('change', () => {
+  localStorage.setItem(STORAGE_KEYS.language, languageSelect.value);
+  applyLanguageSetting(languageSelect.value);
+  updateConnectionStatus();
+  if (!running) {
+    elapsedSpan.textContent = hasStopped
+      ? t('elapsed.stopped')
+      : t('elapsed.notStarted');
+  }
+  if (!running && !busy && manifest) {
+    status(t('status.ready'));
+  }
+  void refresh().catch(fail);
+});
+
 setInterval(() => {
   if (running) {
     const seconds = Math.floor((performance.now() - started) / 1000);
-    elapsedSpan.textContent = `${String(Math.floor(seconds / 60))}:${String(seconds % 60).padStart(2, '0')} 執行中`;
+    elapsedSpan.textContent = t('elapsed.running', {
+      minutes: String(Math.floor(seconds / 60)),
+      seconds: String(seconds % 60).padStart(2, '0'),
+    });
   }
 }, 1000);
 
@@ -473,9 +522,9 @@ async function start(): Promise<void> {
   if (!ready) return;
   await refresh();
   manifest = await loadManifest();
-  status('準備就緒。選擇或建立本機磁碟。');
+  status(t('status.ready'));
   if (!list.length) {
-    term.writeln('請在「設定」建立資料磁碟，再啟動 Arch Linux。');
+    term.writeln(t('terminal.createDiskHint'));
   }
 }
 

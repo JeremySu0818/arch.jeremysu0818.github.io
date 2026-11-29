@@ -1,3 +1,5 @@
+import { t } from '../shared/i18n';
+
 interface TuiDialogOptions {
   readonly title: string;
   readonly message: string;
@@ -11,7 +13,7 @@ function getElement<T extends HTMLElement>(
 ): T {
   const el = document.getElementById(id);
   if (!(el instanceof ctor)) {
-    throw new Error(`找不到介面元素 #${id}`);
+    throw new Error(t('error.missingElement', { id }));
   }
   return el;
 }

@@ -1,4 +1,5 @@
 import { STORAGE_KEYS } from '../shared/constants';
+import { t } from '../shared/i18n';
 
 export async function ensureIsolatedEnvironment(
   onStatus: (message: string) => void,
@@ -9,10 +10,10 @@ export async function ensureIsolatedEnvironment(
     typeof navigator.locks.request !== 'function' ||
     typeof WebAssembly !== 'object'
   ) {
-    throw new Error('此環境需要 HTTPS、WebAssembly、Web Locks 與 OPFS 支援。');
+    throw new Error(t('isolation.unsupportedEnv'));
   }
   if (!('serviceWorker' in navigator)) {
-    throw new Error('瀏覽器未提供 Service Worker，無法建立離線與隔離環境。');
+    throw new Error(t('isolation.noServiceWorker'));
   }
 
   const registration = await navigator.serviceWorker.register('./sw.js', {
@@ -26,12 +27,12 @@ export async function ensureIsolatedEnvironment(
       !sessionStorage.getItem(STORAGE_KEYS.swReloaded)
     ) {
       sessionStorage.setItem(STORAGE_KEYS.swReloaded, '1');
-      onStatus('正在啟用本機隔離環境…');
+      onStatus(t('isolation.enabling'));
       location.reload();
       return false;
     }
     if (!registration.active) {
-      onStatus('正在啟用本機隔離環境…');
+      onStatus(t('isolation.enabling'));
       await new Promise<void>((resolve) => {
         navigator.serviceWorker.addEventListener(
           'controllerchange',
@@ -48,15 +49,13 @@ export async function ensureIsolatedEnvironment(
 
   sessionStorage.removeItem(STORAGE_KEYS.swReloaded);
   if (!crossOriginIsolated) {
-    throw new Error(
-      '跨來源隔離尚未啟用，無法配置 SharedArrayBuffer。請關閉同網域舊分頁後重新開啟。',
-    );
+    throw new Error(t('isolation.notIsolated'));
   }
   if (
     typeof WebAssembly.Suspending !== 'function' ||
     typeof WebAssembly.promising !== 'function'
   ) {
-    throw new Error('此瀏覽器缺少 WebAssembly JSPI，無法啟動核心。');
+    throw new Error(t('isolation.noJspi'));
   }
   return true;
 }

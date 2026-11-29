@@ -1,4 +1,5 @@
 import { type RuntimeAssetName } from './constants';
+import { type SupportedLanguage } from './i18n';
 
 export type RuntimeAssetHandles<TFileHandle> = Record<
   RuntimeAssetName,
@@ -14,6 +15,7 @@ export interface WorkerBootPayload<TDiskHandle, TAssetHandle = TDiskHandle> {
   readonly proxy: string;
   readonly cols: number;
   readonly rows: number;
+  readonly locale: SupportedLanguage;
 }
 
 export type WorkerCommand<TDiskHandle, TAssetHandle = TDiskHandle> =

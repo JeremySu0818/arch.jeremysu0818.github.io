@@ -15,6 +15,7 @@ export type RuntimeAssetName = (typeof REQUIRED_RUNTIME_FILES)[number];
 export const STORAGE_KEYS = {
   cpus: 'arch-cpus',
   fontSize: 'arch-font-size',
+  language: 'arch-language',
   memory: 'arch-memory',
   swReloaded: 'arch-sw-reloaded',
   wisp: 'arch-wisp',
