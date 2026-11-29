@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { build } from 'esbuild';
 
 const LICENSE_BANNER = {
@@ -11,11 +11,7 @@ await rm('dist', { recursive: true, force: true });
 await mkdir('dist', { recursive: true });
 await cp('public', 'dist', { recursive: true });
 
-await build({
-  entryPoints: {
-    app: 'src/app.ts',
-    'kernel-worker': 'src/worker/kernel-worker.ts',
-  },
+const buildOptions = {
   outdir: 'dist',
   bundle: true,
   minify: true,
@@ -24,7 +20,30 @@ await build({
   legalComments: 'eof',
   banner: LICENSE_BANNER,
   footer: LICENSE_FOOTER,
+};
+
+async function versionFile(name) {
+  const content = await readFile(`dist/${name}`);
+  const digest = createHash('sha256').update(content).digest('hex').slice(0, 16);
+  const dot = name.lastIndexOf('.');
+  const versioned = `${name.slice(0, dot)}-${digest}${name.slice(dot)}`;
+  await rename(`dist/${name}`, `dist/${versioned}`);
+  return versioned;
+}
+
+await build({ ...buildOptions, entryPoints: { 'kernel-worker': 'src/worker/kernel-worker.ts' } });
+const workerFile = await versionFile('kernel-worker.js');
+await build({
+  ...buildOptions,
+  entryPoints: { app: 'src/app.ts' },
+  define: { WORKER_FILE: JSON.stringify(`./${workerFile}`) },
 });
+const appFile = await versionFile('app.js');
+const cssFile = await versionFile('app.css');
+const html = (await readFile('dist/index.html', 'utf8'))
+  .replace('./app.js', `./${appFile}`)
+  .replace('./app.css', `./${cssFile}`);
+await writeFile('dist/index.html', html);
 
 try {
   await cp('artifacts/native', 'dist/runtime', { recursive: true });
@@ -39,9 +58,9 @@ try {
 const files = [
   './',
   './index.html',
-  './app.js',
-  './app.css',
-  './kernel-worker.js',
+  `./${appFile}`,
+  `./${cssFile}`,
+  `./${workerFile}`,
   './manifest.webmanifest',
   './icons/arch.svg',
   './icons/arch-192.png',

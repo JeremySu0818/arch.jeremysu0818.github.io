@@ -1,3 +1,5 @@
+declare const WORKER_FILE: string;
+
 import { getLocale, t } from '../shared/i18n';
 import {
   type RuntimeAssetHandles,
@@ -63,7 +65,7 @@ export async function runVmSession({
 }: RunVmSessionOptions): Promise<void> {
   await exclusive(diskEntry.id, async () => {
     const disk = await (await diskDirectory()).getFileHandle(diskEntry.file);
-    const worker = new Worker(new URL('./kernel-worker.js', location.href), {
+    const worker = new Worker(new URL(WORKER_FILE, location.href), {
       type: 'module',
     });
     onReady({
