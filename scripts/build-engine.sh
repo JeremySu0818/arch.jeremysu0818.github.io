@@ -13,7 +13,94 @@ fetch() {
         mv "$file.part" "$file"
     fi
 }
-fetch https://github.com/JeremySu0818/unkernel/releases/download/v0.2.0-261127-3b71fa5-x64.2/unkernel.wasm kernel.wasm 3ae536ee95485cfda66cff398067d81d4f65cdfe60fb9a22161f868314e551be
+UNKERNEL_REPO=https://github.com/JeremySu0818/unkernel.git
+UNKERNEL_BRANCH=x86-exp-perf
+UNKERNEL_COMMIT=5a40faec77e2d5b257aa137135bf781d276212d1
+ZIG_VERSION=0.16.0
+ZIG_SHA256_x86_64=70e49664a74374b48b51e6f3fdfbf437f6395d42509050588bd49abe52ba3d00
+
+resolve_zig() {
+    if [ -n "${ZIG:-}" ] && [ -x "$ZIG" ] && [[ "$("$ZIG" version 2>/dev/null || true)" == 0.16.* ]]; then
+        echo "$ZIG"
+        return
+    fi
+    if command -v zig >/dev/null 2>&1 && [[ "$(zig version 2>/dev/null || true)" == 0.16.* ]]; then
+        command -v zig
+        return
+    fi
+    local zig_dir="$cache/zig-$ZIG_VERSION"
+    if [ -x "$zig_dir/zig" ] && [[ "$("$zig_dir/zig" version 2>/dev/null || true)" == 0.16.* ]]; then
+        echo "$zig_dir/zig"
+        return
+    fi
+    if [ "$(uname -m)" != x86_64 ]; then
+        echo "Zig 0.16.x is required (set ZIG=/path/to/zig on $(uname -m))" >&2
+        exit 1
+    fi
+    local tgz="zig-x86_64-linux-$ZIG_VERSION.tar.xz"
+    fetch "https://ziglang.org/download/$ZIG_VERSION/$tgz" "$tgz" "$ZIG_SHA256_x86_64" >&2
+    rm -rf "$zig_dir.tmp"
+    mkdir -p "$zig_dir.tmp"
+    tar -xJf "$cache/$tgz" --strip-components=1 -C "$zig_dir.tmp"
+    rm -rf "$zig_dir"
+    mv "$zig_dir.tmp" "$zig_dir"
+    echo "$zig_dir/zig"
+}
+
+build_unkernel() {
+    if [ "${UNKERNEL_REBUILD:-0}" != 1 ] && [ -f "$cache/kernel.wasm" ] &&
+        [ "$(cat "$cache/kernel.commit" 2>/dev/null || true)" = "$UNKERNEL_COMMIT" ]; then
+        return 0
+    fi
+    local zig_bin unkernel_dir patch_hash prev_hash
+    zig_bin=$(resolve_zig)
+    unkernel_dir="$cache/unkernel"
+    if [ ! -e "$unkernel_dir/.git" ]; then
+        mkdir -p "$unkernel_dir"
+        git -C "$unkernel_dir" init -q
+        git -C "$unkernel_dir" remote add origin "$UNKERNEL_REPO"
+    else
+        git -C "$unkernel_dir" remote set-url origin "$UNKERNEL_REPO"
+    fi
+    if [ "$(git -C "$unkernel_dir" rev-parse HEAD 2>/dev/null || true)" != "$UNKERNEL_COMMIT" ]; then
+        git -C "$unkernel_dir" fetch --depth 1 origin "$UNKERNEL_COMMIT"
+        git -C "$unkernel_dir" checkout -q --force --detach FETCH_HEAD
+    fi
+    if [ "$(git -C "$unkernel_dir" rev-parse HEAD)" != "$UNKERNEL_COMMIT" ]; then
+        echo "Unexpected unkernel HEAD (expected $UNKERNEL_COMMIT from $UNKERNEL_BRANCH)" >&2
+        exit 1
+    fi
+    patch_hash=$(
+        {
+            sed -n 's/^LINUX_BASE=//p' "$unkernel_dir/kernel/build.sh"
+            find "$unkernel_dir/kernel/patches/linux" "$unkernel_dir/kernel/tools/fake-llvm" -type f | LC_ALL=C sort | xargs sha256sum
+        } | sha256sum | cut -d' ' -f1
+    )
+    prev_hash=$(cat "$unkernel_dir/vendor/.linux-patches-sha256" 2>/dev/null || true)
+    if [ -n "$prev_hash" ] && [ "$prev_hash" != "$patch_hash" ]; then
+        rm -rf "$unkernel_dir/vendor/src/linux-wasm-kernel" \
+            "$unkernel_dir/vendor/build/kernel" \
+            "$unkernel_dir/vendor/build/kernel-smp"
+    fi
+    mkdir -p "$unkernel_dir/vendor"
+    echo "$patch_hash" > "$unkernel_dir/vendor/.linux-patches-sha256"
+    (
+        cd "$unkernel_dir"
+        "$zig_bin" build -Dkwemu-jit=true -Dcpu=baseline
+        "$zig_bin" build -Dkwemu-jit=true -Dkwemu-atomics=true -Dcpu=baseline --prefix vendor/build/kwemu-smp
+        ZIG="$zig_bin" KWEMU="$unkernel_dir/zig-out/lib/libkwemu.a" KWEMU_SMP="$unkernel_dir/vendor/build/kwemu-smp/lib/libkwemu.a" \
+            KW_RELEASE=1 KW_VK=0 KW_VA=0 ./kernel/build.sh kernel
+        ZIG="$zig_bin" KWEMU="$unkernel_dir/zig-out/lib/libkwemu.a" KWEMU_SMP="$unkernel_dir/vendor/build/kwemu-smp/lib/libkwemu.a" \
+            KW_RELEASE=1 KW_VK=0 KW_VA=0 ./kernel/build.sh smp
+        ZIG="$zig_bin" KW_RELEASE=1 KW_SMP=1 KW_VK=0 KW_VA=0 ./kernel/build.sh datadisk
+        ZIG="$zig_bin" KW_RELEASE=1 KW_SMP=1 KW_VK=0 KW_VA=0 ./kernel/build.sh base
+    )
+    install -m644 "$unkernel_dir/vendor/build/bundle/unkernel.wasm" "$cache/kernel.wasm.part"
+    mv "$cache/kernel.wasm.part" "$cache/kernel.wasm"
+    echo "$UNKERNEL_COMMIT" > "$cache/kernel.commit"
+}
+
+build_unkernel
 fetch https://archive.archlinux.org/iso/2026.11.01/archlinux-bootstrap-2026.11.01-x86_64.tar.zst arch.tar.zst 655bc99849b80859173fa39338a6c910185e952173f6a1a61526cfa34ab8339c
 
 has_erofs_codecs() {

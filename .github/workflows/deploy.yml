@@ -17,8 +17,8 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 180
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -29,17 +29,99 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Install image tools
-        run: sudo apt-get update && sudo apt-get install -y autoconf automake libtool pkg-config libzstd-dev liblz4-dev uuid-dev fakeroot zstd gnupg e2fsprogs
       - name: Restore runtime artifacts
         id: runtime
         uses: actions/cache/restore@v4
         with:
           path: artifacts/native
-          key: arch-x86-64-v3-${{ runner.os }}-${{ hashFiles('guest/**', 'scripts/build-engine.sh', 'scripts/manifest.mjs') }}
+          key: arch-x86-64-v4-${{ runner.os }}-${{ hashFiles('guest/**', 'scripts/build-engine.sh', 'scripts/manifest.mjs') }}
+      - name: Install image and kernel build tools
+        if: steps.runtime.outputs.cache-hit != 'true'
+        run: |
+          sudo install -d -m 0755 /etc/apt/keyrings
+          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/keyrings/apt.llvm.org.asc >/dev/null
+          echo "deb [signed-by=/etc/apt/keyrings/apt.llvm.org.asc] http://apt.llvm.org/noble/ llvm-toolchain-noble-22 main" |
+            sudo tee /etc/apt/sources.list.d/llvm-22.list >/dev/null
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang-22 lld-22 llvm-22 cmake ninja-build flex bison bc m4 patch perl pkg-config \
+            autoconf automake libtool libzstd-dev liblz4-dev uuid-dev fakeroot zstd gnupg e2fsprogs
+          echo /usr/lib/llvm-22/bin >> "$GITHUB_PATH"
+      - name: Setup Zig
+        if: steps.runtime.outputs.cache-hit != 'true'
+        uses: mlugg/setup-zig@v2
+        with:
+          version: 0.16.0
+      - name: Restore unkernel toolchain cache
+        if: steps.runtime.outputs.cache-hit != 'true'
+        id: unkernel-toolchain
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .build/native/unkernel/vendor/build/lld22/bin/lld
+            .build/native/unkernel/vendor/toolchain/bin
+          key: unkernel-toolchain-${{ runner.os }}-${{ hashFiles('scripts/build-engine.sh') }}
+          restore-keys: unkernel-toolchain-${{ runner.os }}-
+      - name: Restore unkernel downloads cache
+        if: steps.runtime.outputs.cache-hit != 'true'
+        id: unkernel-downloads
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .build/native/unkernel/vendor/downloads
+            .build/native/arch.tar.zst
+            .build/native/erofs-bin
+          key: unkernel-downloads-${{ runner.os }}-${{ hashFiles('scripts/build-engine.sh') }}
+          restore-keys: unkernel-downloads-${{ runner.os }}-
+      - name: Restore unkernel kernel cache
+        if: steps.runtime.outputs.cache-hit != 'true'
+        id: unkernel-kernel
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .build/native/unkernel/vendor/src/linux-wasm-kernel
+            .build/native/unkernel/vendor/.linux-patches-sha256
+            .build/native/unkernel/vendor/build/kernel
+            .build/native/unkernel/vendor/build/kernel-smp
+          key: unkernel-kernel-${{ runner.os }}-${{ hashFiles('scripts/build-engine.sh') }}
+          restore-keys: unkernel-kernel-${{ runner.os }}-
       - name: Build Arch userland for the Wasm Linux kernel
         if: steps.runtime.outputs.cache-hit != 'true'
         run: scripts/build-engine.sh
+      - name: Check unkernel toolchain cache readiness
+        if: always() && steps.runtime.outputs.cache-hit != 'true' && steps.unkernel-toolchain.outputs.cache-hit != 'true'
+        id: toolchain-ready
+        run: |
+          if [ -x .build/native/unkernel/vendor/toolchain/bin/wasm-ld ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Save unkernel toolchain cache
+        if: always() && steps.runtime.outputs.cache-hit != 'true' && steps.unkernel-toolchain.outputs.cache-hit != 'true' && steps.toolchain-ready.outputs.ready == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .build/native/unkernel/vendor/build/lld22/bin/lld
+            .build/native/unkernel/vendor/toolchain/bin
+          key: ${{ steps.unkernel-toolchain.outputs.cache-primary-key }}
+      - name: Save unkernel downloads cache
+        if: steps.runtime.outputs.cache-hit != 'true' && steps.unkernel-downloads.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .build/native/unkernel/vendor/downloads
+            .build/native/arch.tar.zst
+            .build/native/erofs-bin
+          key: ${{ steps.unkernel-downloads.outputs.cache-primary-key }}
+      - name: Save unkernel kernel cache
+        if: steps.runtime.outputs.cache-hit != 'true' && steps.unkernel-kernel.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .build/native/unkernel/vendor/src/linux-wasm-kernel
+            .build/native/unkernel/vendor/.linux-patches-sha256
+            .build/native/unkernel/vendor/build/kernel
+            .build/native/unkernel/vendor/build/kernel-smp
+          key: ${{ steps.unkernel-kernel.outputs.cache-primary-key }}
       - name: Check and verify complete release
         run: npm run quality
       - name: Cache verified runtime artifacts
