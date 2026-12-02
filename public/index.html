@@ -139,41 +139,42 @@
         ></section>
       </div>
       <div
+        id="mobile-keys"
         class="mobile-keys"
-        role="group"
+        data-page="keys"
+        role="region"
         aria-label="Terminal special keys"
         data-i18n-aria-label="mobileKeys.ariaLabel"
       >
-        <button id="focus" data-i18n="mobileKeys.keyboard">Keyboard</button
-        ><button data-key="Escape">Esc</button>
-        <button data-key="Tab">Tab</button
-        ><button id="ctrl" aria-pressed="false">Ctrl</button>
-        <button
-          data-key="ArrowLeft"
-          aria-label="Left"
-          data-i18n-aria-label="mobileKeys.left"
-        >
-          ←</button
-        ><button
-          data-key="ArrowDown"
-          aria-label="Down"
-          data-i18n-aria-label="mobileKeys.down"
-        >
-          ↓
-        </button>
-        <button
-          data-key="ArrowUp"
-          aria-label="Up"
-          data-i18n-aria-label="mobileKeys.up"
-        >
-          ↑</button
-        ><button
-          data-key="ArrowRight"
-          aria-label="Right"
-          data-i18n-aria-label="mobileKeys.right"
-        >
-          →
-        </button>
+        <div
+          class="mobile-keys-grid"
+          role="group"
+          aria-label="Terminal special keys"
+          data-i18n-aria-label="mobileKeys.ariaLabel"
+        ></div>
+        <div class="mobile-text-bar" hidden>
+          <input
+            id="mobile-text-input"
+            type="text"
+            enterkeyhint="send"
+            autocomplete="on"
+            autocapitalize="off"
+            placeholder="Type or paste text…"
+            data-i18n-placeholder="mobileKeys.textInputPlaceholder"
+            aria-label="Type or paste text…"
+            data-i18n-aria-label="mobileKeys.textInputPlaceholder"
+          />
+          <button
+            type="button"
+            id="mobile-text-back"
+            tabindex="-1"
+            aria-label="Switch to special keys"
+            data-i18n-aria-label="mobileKeys.switchKeys"
+          >
+            KEYS
+          </button>
+        </div>
+        <div class="mobile-key-popup" aria-hidden="true" hidden></div>
       </div>
       <footer>
         <span
