@@ -58,6 +58,8 @@ export const zhHantCopy: Messages = {
   'mobileKeys.keyboard': '鍵盤',
   'mobileKeys.left': '向左',
   'mobileKeys.right': '向右',
+  'mobileKeys.switchKeys': '切換回特殊按鍵',
+  'mobileKeys.textInputPlaceholder': '輸入或貼上文字…',
   'mobileKeys.up': '向上',
   'nav.boot': '啟動',
   'nav.bootTitle': '啟動 (Ctrl+Shift+B)',

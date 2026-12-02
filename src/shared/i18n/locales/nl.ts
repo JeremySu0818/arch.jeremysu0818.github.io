@@ -54,6 +54,8 @@ export const nlCopy = fromLocaleValues([
   "Toetsenbord",
   "Links",
   "Rechts",
+  "Naar speciale toetsen schakelen",
+  "Typ of plak tekst…",
   "Omhoog",
   "Starten",
   "Starten (Ctrl+Shift+B)",

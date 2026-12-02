@@ -54,6 +54,8 @@ export const csCopy = fromLocaleValues([
   "Klávesnice",
   "Vlevo",
   "Vpravo",
+  "Přepnout na speciální klávesy",
+  "Zadejte nebo vložte text…",
   "Nahoru",
   "Spustit",
   "Spustit (Ctrl+Shift+B)",

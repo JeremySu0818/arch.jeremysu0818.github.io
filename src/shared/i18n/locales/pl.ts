@@ -54,6 +54,8 @@ export const plCopy = fromLocaleValues([
   "Klawiatura",
   "W lewo",
   "W prawo",
+  "Przełącz na klawisze specjalne",
+  "Wpisz lub wklej tekst…",
   "W górę",
   "Uruchom",
   "Uruchom (Ctrl+Shift+B)",

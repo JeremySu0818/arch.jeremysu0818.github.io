@@ -63,6 +63,8 @@ export const enCopy: Messages = {
   'mobileKeys.keyboard': 'Keyboard',
   'mobileKeys.left': 'Left',
   'mobileKeys.right': 'Right',
+  'mobileKeys.switchKeys': 'Switch to special keys',
+  'mobileKeys.textInputPlaceholder': 'Type or paste text…',
   'mobileKeys.up': 'Up',
   'nav.boot': 'Boot',
   'nav.bootTitle': 'Boot (Ctrl+Shift+B)',

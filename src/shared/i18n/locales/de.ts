@@ -54,6 +54,8 @@ export const deCopy = fromLocaleValues([
   "Tastatur",
   "Links",
   "Rechts",
+  "Zu Sondertasten wechseln",
+  "Text eingeben oder einfügen…",
   "Aufwärts",
   "Starten",
   "Starten (Ctrl+Shift+B)",

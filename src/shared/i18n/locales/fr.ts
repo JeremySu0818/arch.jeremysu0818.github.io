@@ -54,6 +54,8 @@ export const frCopy = fromLocaleValues([
   "Clavier",
   "Gauche",
   "Droite",
+  "Basculer vers les touches spéciales",
+  "Saisir ou coller du texte…",
   "Haut",
   "Démarrer",
   "Démarrer (Ctrl+Shift+B)",

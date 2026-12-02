@@ -54,6 +54,8 @@ export const viCopy = fromLocaleValues([
   "Bàn phím",
   "Trái",
   "Phải",
+  "Chuyển sang phím đặc biệt",
+  "Nhập hoặc dán văn bản…",
   "Lên",
   "Khởi động",
   "Khởi động (Ctrl+Shift+B)",

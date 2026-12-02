@@ -54,6 +54,8 @@ export const trCopy = fromLocaleValues([
   "Klavye",
   "Sol",
   "Sağ",
+  "Özel tuşlara geç",
+  "Metin yazın veya yapıştırın…",
   "Yukarı",
   "Başlat",
   "Başlat (Ctrl+Shift+B)",

@@ -54,6 +54,8 @@ export const idCopy = fromLocaleValues([
   "Keyboard",
   "Kiri",
   "Kanan",
+  "Beralih ke tombol khusus",
+  "Ketik atau tempel teks…",
   "Atas",
   "Boot",
   "Boot (Ctrl+Shift+B)",

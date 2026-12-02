@@ -54,6 +54,8 @@ export const itCopy = fromLocaleValues([
   "Tastiera",
   "Sinistra",
   "Destra",
+  "Passa ai tasti speciali",
+  "Digita o incolla testo…",
   "Su",
   "Avvia",
   "Avvia (Ctrl+Shift+B)",

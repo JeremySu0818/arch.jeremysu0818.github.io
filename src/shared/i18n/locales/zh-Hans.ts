@@ -58,6 +58,8 @@ export const zhHansCopy: Messages = {
   'mobileKeys.keyboard': '键盘',
   'mobileKeys.left': '向左',
   'mobileKeys.right': '向右',
+  'mobileKeys.switchKeys': '切换回特殊按键',
+  'mobileKeys.textInputPlaceholder': '输入或粘贴文本…',
   'mobileKeys.up': '向上',
   'nav.boot': '启动',
   'nav.bootTitle': '启动 (Ctrl+Shift+B)',

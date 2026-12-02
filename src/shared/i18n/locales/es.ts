@@ -54,6 +54,8 @@ export const esCopy = fromLocaleValues([
   "Teclado",
   "Izquierda",
   "Derecha",
+  "Cambiar a teclas especiales",
+  "Escribe o pega texto…",
   "Arriba",
   "Iniciar",
   "Iniciar (Ctrl+Shift+B)",

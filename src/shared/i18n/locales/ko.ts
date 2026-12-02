@@ -54,6 +54,8 @@ export const koCopy = fromLocaleValues([
   "키보드",
   "왼쪽",
   "오른쪽",
+  "특수 키로 전환",
+  "텍스트 입력 또는 붙여넣기…",
   "위",
   "부팅",
   "부팅 (Ctrl+Shift+B)",

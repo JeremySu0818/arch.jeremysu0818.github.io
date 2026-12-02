@@ -54,6 +54,8 @@ export const huCopy = fromLocaleValues([
   "Billentyűzet",
   "Balra",
   "Jobbra",
+  "Váltás speciális billentyűkre",
+  "Írjon be vagy illesszen be szöveget…",
   "Fel",
   "Indítás",
   "Indítás (Ctrl+Shift+B)",

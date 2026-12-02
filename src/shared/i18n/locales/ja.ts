@@ -68,6 +68,8 @@ export const jaCopy: Messages = {
   'mobileKeys.keyboard': 'キーボード',
   'mobileKeys.left': '左',
   'mobileKeys.right': '右',
+  'mobileKeys.switchKeys': '特殊キーに切り替え',
+  'mobileKeys.textInputPlaceholder': 'テキストを入力または貼り付け…',
   'mobileKeys.up': '上',
   'nav.boot': '起動',
   'nav.bootTitle': '起動 (Ctrl+Shift+B)',

@@ -54,6 +54,8 @@ export const ptBrCopy = fromLocaleValues([
   "Teclado",
   "Esquerda",
   "Direita",
+  "Alternar para teclas especiais",
+  "Digite ou cole o texto…",
   "Cima",
   "Inicializar",
   "Inicializar (Ctrl+Shift+B)",

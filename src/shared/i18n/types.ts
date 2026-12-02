@@ -52,6 +52,8 @@ export type MessageKey =
   | 'mobileKeys.keyboard'
   | 'mobileKeys.left'
   | 'mobileKeys.right'
+  | 'mobileKeys.switchKeys'
+  | 'mobileKeys.textInputPlaceholder'
   | 'mobileKeys.up'
   | 'nav.boot'
   | 'nav.bootTitle'
