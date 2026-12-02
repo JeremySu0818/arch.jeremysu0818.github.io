@@ -170,9 +170,10 @@ const term = createTerminal({
   container: requireEl('terminal', HTMLElement),
   menu: document.getElementById('term-menu'),
   searchBar: document.getElementById('term-search'),
-  ctrlButton: document.getElementById('ctrl'),
-  focusButton: document.getElementById('focus'),
-  keyButtons: document.querySelectorAll<HTMLButtonElement>('[data-key]'),
+  extraKeysRoot: document.getElementById('mobile-keys'),
+  onInput: (text) => {
+    vmSession?.sendInput(text);
+  },
   onStatus: status,
   onTitle: (title) => {
     lastTerminalTitle = title;
@@ -182,9 +183,6 @@ const term = createTerminal({
   },
 });
 
-term.onData((text) => {
-  vmSession?.sendInput(text);
-});
 term.onBinary((value) => {
   vmSession?.sendInput(Uint8Array.from(value, (ch) => ch.charCodeAt(0)));
 });

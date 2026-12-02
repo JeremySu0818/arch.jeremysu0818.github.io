@@ -8,14 +8,14 @@ import { WebglAddon } from '@xterm/addon-webgl';
 import { Terminal } from '@xterm/xterm';
 import { STORAGE_KEYS } from '../shared/constants';
 import { t } from '../shared/i18n';
+import { createExtraKeys, type ExtraKeysController } from './extraKeys';
 
 export interface CreateTerminalOptions {
   readonly container: HTMLElement;
   readonly menu: HTMLElement | null;
   readonly searchBar: HTMLElement | null;
-  readonly ctrlButton: HTMLElement | null;
-  readonly focusButton: HTMLElement | null;
-  readonly keyButtons: NodeListOf<HTMLButtonElement>;
+  readonly extraKeysRoot: HTMLElement | null;
+  readonly onInput?: (data: string) => void;
   readonly onStatus?: (message: string) => void;
   readonly onTitle?: (title: string) => void;
 }
@@ -48,17 +48,6 @@ const GNU_VGA_THEME = {
   brightMagenta: '#ff55ff',
   brightCyan: '#55ffff',
   brightWhite: '#ffffff',
-};
-
-const SPECIAL_KEYS: Record<string, string> = {
-  Escape: '\x1b',
-  Tab: '\t',
-  ArrowUp: '\x1b[A',
-  ArrowDown: '\x1b[B',
-  ArrowLeft: '\x1b[D',
-  ArrowRight: '\x1b[C',
-  PageUp: '\x1b[5~',
-  PageDown: '\x1b[6~',
 };
 
 const SEARCH_OPTIONS: ISearchOptions = {
@@ -345,8 +334,8 @@ interface KeyHandlerDeps {
   readonly pasteFromClipboard: () => Promise<void>;
   readonly openSearchBar: () => void;
   readonly setFontSize: (nextSize: number) => void;
-  readonly getStickyCtrl: () => boolean;
-  readonly setStickyCtrl: (enabled: boolean) => void;
+  readonly extraKeys: ExtraKeysController;
+  readonly sendRawInput: (sequence: string) => void;
 }
 
 function handleFontShortcut(event: KeyboardEvent, deps: KeyHandlerDeps): boolean {
@@ -458,17 +447,18 @@ function attachKeyHandlers(deps: KeyHandlerDeps): void {
 
     if (!handleModifierNavigationKey(event, deps)) return false;
 
-    if (
-      deps.getStickyCtrl() &&
-      event.type === 'keydown' &&
-      event.key.length === 1
-    ) {
-      deps.term.input(
-        String.fromCharCode(event.key.toUpperCase().charCodeAt(0) & 31),
-        true,
-      );
-      deps.setStickyCtrl(false);
-      return false;
+    if (deps.extraKeys.hasActiveModifier()) {
+      if (event.type === 'keydown') {
+        const sequence = deps.extraKeys.applyModifiersToKeyEvent(event);
+        if (sequence !== null) {
+          event.preventDefault();
+          deps.sendRawInput(sequence);
+          return false;
+        }
+      } else if (event.type === 'keypress' && event.key.length === 1) {
+        event.preventDefault();
+        return false;
+      }
     }
 
     return true;
@@ -479,9 +469,8 @@ export function createTerminal({
   container,
   menu,
   searchBar,
-  ctrlButton,
-  focusButton,
-  keyButtons,
+  extraKeysRoot,
+  onInput,
   onStatus,
   onTitle,
 }: CreateTerminalOptions): Terminal {
@@ -525,15 +514,28 @@ export function createTerminal({
   });
 
   let primarySelection = '';
-  let stickyCtrl = false;
+  let syntheticInput = false;
   term.onSelectionChange(() => {
     const selected = term.getSelection();
     if (selected) primarySelection = selected;
   });
 
-  const setStickyCtrl = (enabled: boolean): void => {
-    stickyCtrl = enabled;
-    ctrlButton?.setAttribute('aria-pressed', String(enabled));
+  const sendRawInput = (sequence: string): void => {
+    syntheticInput = true;
+    try {
+      term.input(sequence, true);
+    } finally {
+      syntheticInput = false;
+    }
+  };
+
+  const pasteText = (text: string): void => {
+    syntheticInput = true;
+    try {
+      term.paste(text);
+    } finally {
+      syntheticInput = false;
+    }
   };
 
   const setFontSize = (nextSize: number): void => {
@@ -559,7 +561,7 @@ export function createTerminal({
     }
     try {
       const text = await navigator.clipboard.readText();
-      if (text) term.paste(text);
+      if (text) pasteText(text);
     } catch {
       onStatus?.(t('terminal.clipboardReadFailed'));
     } finally {
@@ -598,7 +600,7 @@ export function createTerminal({
       event.preventDefault();
       event.stopPropagation();
       if (primarySelection) {
-        term.paste(primarySelection);
+        pasteText(primarySelection);
         term.focus();
       } else {
         void pasteFromClipboard();
@@ -613,6 +615,26 @@ export function createTerminal({
     contextMenu.open(event.clientX, event.clientY);
   });
 
+  const extraKeys = createExtraKeys({
+    root: extraKeysRoot,
+    terminalContainer: container,
+    term,
+    sendRawInput,
+    pasteFromClipboard,
+    safeFit,
+  });
+
+  term.onData((data) => {
+    if (!syntheticInput && extraKeys.hasActiveModifier()) {
+      const transformed = extraKeys.applyModifiersToText(data);
+      if (transformed !== null) {
+        onInput?.(transformed);
+        return;
+      }
+    }
+    onInput?.(data);
+  });
+
   attachKeyHandlers({
     term,
     copySelection,
@@ -621,32 +643,9 @@ export function createTerminal({
       searchController.open();
     },
     setFontSize,
-    getStickyCtrl: () => stickyCtrl,
-    setStickyCtrl,
+    extraKeys,
+    sendRawInput,
   });
-
-  if (focusButton) {
-    focusButton.onclick = () => {
-      term.focus();
-    };
-  }
-  if (ctrlButton) {
-    ctrlButton.onclick = () => {
-      setStickyCtrl(!stickyCtrl);
-      term.focus();
-    };
-  }
-  for (const button of keyButtons) {
-    button.onpointerdown = (event) => {
-      event.preventDefault();
-    };
-    button.onclick = () => {
-      const keyName = button.dataset.key;
-      const sequence = keyName ? SPECIAL_KEYS[keyName] : undefined;
-      if (sequence) term.input(sequence, true);
-      term.focus();
-    };
-  }
 
   return term;
 }
