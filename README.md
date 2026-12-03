@@ -6,7 +6,7 @@
 
 - 核心由 [JeremySu0818/unkernel](https://github.com/JeremySu0818/unkernel/tree/5a40faec77e2d5b257aa137135bf781d276212d1)（`x86-exp-perf` 分支，`5a40fae`）建置統一的 arm64 + x86-64 Wasm Linux 核心（`CONFIG_WASM_X86`），在 `exec` 時依 ELF `e_machine` 原生選擇 arm64 或 x86-64 `kwemu` 前端，並以單層 x86-64 → Wasm SIMD JIT（x86-64-v3、AES-NI、SHA-NI、PCLMULQDQ、F16C、80-bit x87）執行。Arch bootstrap 直接解壓於根目錄 `/`，無須 QEMU、Box64、binfmt_misc 或 chroot。
 - 支援 SMP 多核心（預設自動 2–4 核，可於設定切換），動態連結器與套件來自 Arch 官方 bootstrap。瀏覽器須啟用 WebAssembly JSPI、SIMD、SharedArrayBuffer 與 OPFS。
-- 映像採唯讀 EROFS（`-zzstd,level=6 -C131072`），下載串流通過 SHA-256 驗證後寫入 OPFS。Worker 優先以 `createSyncAccessHandle({ mode: 'read-only' })` 讀取根映像、以 `SyncAccessHandle` 存取 `kwdata` ext4 可寫 overlay，並以微批次 Transferable `ArrayBuffer` 傳遞終端機輸出。終端機、核心與下載完成的映像支援離線重啟。
+- 映像採唯讀 EROFS（`-zlzma,level=109,dictsize=4194304 -C1048576 -Eall-fragments`），預設完整預裝 34 個開發與系統套件（`base`、`base-devel`、`gcc`、`cmake`、`ninja`、`gdb`、`strace`、`python`、`python-pip`、`uv`、`nodejs`、`npm`、`git`、`openssh`、`curl`、`wget`、`tmux`、`ripgrep`、`fd`、`shellcheck` 等）。下載串流通過 SHA-256 驗證後寫入 OPFS。Worker 優先以 `createSyncAccessHandle({ mode: 'read-only' })` 讀取根映像、以 `SyncAccessHandle` 存取 `kwdata` ext4 可寫 overlay，並以微批次 Transferable `ArrayBuffer` 傳遞終端機輸出。終端機、核心與下載完成的映像支援離線重啟。
 - 設定中的 Wisp 代理提供對外 TCP/UDP。留空即停用網路。HTTPS 憑證由 guest 的 TLS 用戶端驗證。GitHub Pages 僅提供靜態檔案。
 
 ## 建置與驗收
