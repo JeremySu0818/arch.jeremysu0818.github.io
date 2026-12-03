@@ -29,14 +29,52 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Restore runtime artifacts
-        id: runtime
+      - name: Resolve build and cache keys
+        id: keys
+        run: scripts/build-engine.sh --print-keys >> "$GITHUB_OUTPUT"
+      - name: Restore unkernel.wasm cache
+        id: unkernel-wasm
         uses: actions/cache/restore@v4
         with:
-          path: artifacts/native
-          key: arch-x86-64-v4-${{ runner.os }}-${{ hashFiles('guest/**', 'scripts/build-engine.sh', 'scripts/manifest.mjs') }}
-      - name: Install image and kernel build tools
-        if: steps.runtime.outputs.cache-hit != 'true'
+          path: |
+            .build/native/kernel.wasm
+            .build/native/kernel.commit
+          key: unkernel-wasm-v1-${{ runner.os }}-${{ steps.keys.outputs.unkernel_commit }}-${{ steps.keys.outputs.unkernel_build_key }}
+      - name: Restore arch.erofs cache
+        id: arch-erofs
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .build/native/arch.erofs
+            .build/native/arch.erofs.key
+          key: arch-erofs-v1-${{ runner.os }}-${{ steps.keys.outputs.arch_image_key }}
+      - name: Restore Arch assets cache
+        if: steps.arch-erofs.outputs.cache-hit != 'true'
+        id: arch-assets
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .build/native/arch.tar.zst
+            .build/native/erofs-bin
+            .build/native/pacman-cache
+          key: arch-assets-v2-${{ runner.os }}-${{ steps.keys.outputs.arch_assets_key }}
+          restore-keys: |
+            arch-assets-v2-${{ runner.os }}-
+            arch-assets-v1-${{ runner.os }}-
+            unkernel-downloads-${{ runner.os }}-
+      - name: Install Arch image build tools
+        if: steps.arch-erofs.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          pkgs=(fakeroot zstd gnupg e2fsprogs)
+          if [ ! -x .build/native/erofs-bin/mkfs.erofs ] ||
+             [ ! -x .build/native/erofs-bin/fsck.erofs ] ||
+             ! .build/native/erofs-bin/mkfs.erofs --help 2>&1 | grep -q lzma; then
+            pkgs+=(autoconf automake libtool pkg-config libzstd-dev liblzma-dev liblz4-dev uuid-dev)
+          fi
+          sudo apt-get install -y --no-install-recommends "${pkgs[@]}"
+      - name: Install kernel build tools
+        if: steps.unkernel-wasm.outputs.cache-hit != 'true'
         run: |
           sudo install -d -m 0755 /etc/apt/keyrings
           curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/keyrings/apt.llvm.org.asc >/dev/null
@@ -44,92 +82,172 @@ jobs:
             sudo tee /etc/apt/sources.list.d/llvm-22.list >/dev/null
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            clang-22 lld-22 llvm-22 cmake ninja-build flex bison bc m4 patch perl pkg-config \
-            autoconf automake libtool libzstd-dev liblz4-dev uuid-dev fakeroot zstd gnupg e2fsprogs
+            clang-22 lld-22 llvm-22 cmake ninja-build flex bison bc m4 patch perl pkg-config e2fsprogs
           echo /usr/lib/llvm-22/bin >> "$GITHUB_PATH"
       - name: Setup Zig
-        if: steps.runtime.outputs.cache-hit != 'true'
+        if: steps.unkernel-wasm.outputs.cache-hit != 'true'
         uses: mlugg/setup-zig@v2
         with:
-          version: 0.16.0
+          version: ${{ steps.keys.outputs.zig_version }}
+      - name: Checkout unkernel and compute upstream cache keys
+        if: steps.unkernel-wasm.outputs.cache-hit != 'true'
+        id: unkernel-keys
+        env:
+          UNKERNEL_COMMIT: ${{ steps.keys.outputs.unkernel_commit }}
+        run: |
+          scripts/build-engine.sh --checkout-unkernel
+          scripts/build-engine.sh --print-unkernel-keys >> "$GITHUB_OUTPUT"
       - name: Restore unkernel toolchain cache
-        if: steps.runtime.outputs.cache-hit != 'true'
+        if: steps.unkernel-wasm.outputs.cache-hit != 'true'
         id: unkernel-toolchain
         uses: actions/cache/restore@v4
         with:
           path: |
             .build/native/unkernel/vendor/build/lld22/bin/lld
             .build/native/unkernel/vendor/toolchain/bin
-          key: unkernel-toolchain-${{ runner.os }}-${{ hashFiles('scripts/build-engine.sh') }}
-          restore-keys: unkernel-toolchain-${{ runner.os }}-
+            .build/native/unkernel/vendor/.llvm-toolchain-sha256
+          key: unkernel-toolchain-v2-${{ runner.os }}-${{ steps.unkernel-keys.outputs.llvm_commit }}-${{ steps.unkernel-keys.outputs.llvm_patches_hash }}
+          restore-keys: ${{ steps.unkernel-keys.outputs.legacy_toolchain_compat == 'true' && format('unkernel-toolchain-{0}-', runner.os) || '' }}
+      - name: Stamp migrated unkernel toolchain cache
+        if: steps.unkernel-wasm.outputs.cache-hit != 'true' && steps.unkernel-toolchain.outputs.cache-hit != 'true' && steps.unkernel-toolchain.outputs.cache-matched-key != ''
+        run: |
+          if [ -x .build/native/unkernel/vendor/toolchain/bin/wasm-ld ]; then
+            mkdir -p .build/native/unkernel/vendor
+            printf '%s\n' "${{ steps.unkernel-keys.outputs.llvm_hash }}" > .build/native/unkernel/vendor/.llvm-toolchain-sha256
+          fi
       - name: Restore unkernel downloads cache
-        if: steps.runtime.outputs.cache-hit != 'true'
+        if: steps.unkernel-wasm.outputs.cache-hit != 'true'
         id: unkernel-downloads
         uses: actions/cache/restore@v4
         with:
-          path: |
-            .build/native/unkernel/vendor/downloads
-            .build/native/arch.tar.zst
-            .build/native/erofs-bin
-          key: unkernel-downloads-${{ runner.os }}-${{ hashFiles('scripts/build-engine.sh') }}
-          restore-keys: unkernel-downloads-${{ runner.os }}-
-      - name: Restore unkernel kernel cache
-        if: steps.runtime.outputs.cache-hit != 'true'
-        id: unkernel-kernel
+          path: .build/native/unkernel/vendor/downloads
+          key: unkernel-downloads-v2-${{ runner.os }}-${{ steps.unkernel-keys.outputs.downloads_hash }}
+          restore-keys: |
+            unkernel-downloads-v2-${{ runner.os }}-
+            unkernel-downloads-${{ runner.os }}-
+      - name: Restore unkernel Linux source cache
+        if: steps.unkernel-wasm.outputs.cache-hit != 'true'
+        id: unkernel-linux-src
         uses: actions/cache/restore@v4
         with:
           path: |
             .build/native/unkernel/vendor/src/linux-wasm-kernel
-            .build/native/unkernel/vendor/.linux-patches-sha256
+            .build/native/unkernel/vendor/.linux-src-sha256
+          key: unkernel-linux-src-v2-${{ runner.os }}-${{ steps.unkernel-keys.outputs.linux_base }}-${{ steps.unkernel-keys.outputs.linux_patches_hash }}
+      - name: Restore unkernel kernel build cache
+        if: steps.unkernel-wasm.outputs.cache-hit != 'true'
+        id: unkernel-kernel-out
+        uses: actions/cache/restore@v4
+        with:
+          path: |
             .build/native/unkernel/vendor/build/kernel
             .build/native/unkernel/vendor/build/kernel-smp
-          key: unkernel-kernel-${{ runner.os }}-${{ hashFiles('scripts/build-engine.sh') }}
-          restore-keys: unkernel-kernel-${{ runner.os }}-
-      - name: Build Arch userland for the Wasm Linux kernel
-        if: steps.runtime.outputs.cache-hit != 'true'
+            .build/native/unkernel/vendor/.fake-llvm-sha256
+          key: unkernel-kernel-out-v2-${{ runner.os }}-${{ steps.unkernel-keys.outputs.clang_hash }}-${{ steps.unkernel-keys.outputs.linux_base }}-${{ steps.unkernel-keys.outputs.linux_patches_hash }}-${{ steps.unkernel-keys.outputs.fake_llvm_hash }}-${{ steps.unkernel-keys.outputs.llvm_commit }}-${{ steps.unkernel-keys.outputs.llvm_patches_hash }}-${{ steps.unkernel-keys.outputs.kwemu_hash }}
+          restore-keys: unkernel-kernel-out-v2-${{ runner.os }}-${{ steps.unkernel-keys.outputs.clang_hash }}-${{ steps.unkernel-keys.outputs.linux_base }}-${{ steps.unkernel-keys.outputs.linux_patches_hash }}-${{ steps.unkernel-keys.outputs.fake_llvm_hash }}-
+      - name: Drop mismatched kernel build
+        if: steps.unkernel-wasm.outputs.cache-hit != 'true' && steps.unkernel-linux-src.outputs.cache-hit != 'true'
+        run: rm -rf .build/native/unkernel/vendor/build/kernel .build/native/unkernel/vendor/build/kernel-smp
+      - name: Restore unkernel Zig cache
+        if: steps.unkernel-wasm.outputs.cache-hit != 'true'
+        id: unkernel-zig
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .build/native/zig-global-cache
+            .build/native/unkernel/.zig-cache
+          key: unkernel-zig-v2-${{ runner.os }}-${{ steps.keys.outputs.zig_version }}-${{ steps.unkernel-keys.outputs.zig_hash }}
+          restore-keys: unkernel-zig-v2-${{ runner.os }}-${{ steps.keys.outputs.zig_version }}-
+      - name: Build runtime artifacts
+        env:
+          UNKERNEL_COMMIT: ${{ steps.keys.outputs.unkernel_commit }}
+          ZIG_GLOBAL_CACHE_DIR: ${{ github.workspace }}/.build/native/zig-global-cache
         run: scripts/build-engine.sh
-      - name: Check unkernel toolchain cache readiness
-        if: always() && steps.runtime.outputs.cache-hit != 'true' && steps.unkernel-toolchain.outputs.cache-hit != 'true'
-        id: toolchain-ready
+      - name: Check unkernel cache readiness
+        if: always() && steps.unkernel-wasm.outputs.cache-hit != 'true'
+        id: unkernel-ready
         run: |
-          if [ -x .build/native/unkernel/vendor/toolchain/bin/wasm-ld ]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
+          if [ -x .build/native/unkernel/vendor/toolchain/bin/wasm-ld ] &&
+             [ -x .build/native/unkernel/vendor/build/lld22/bin/lld ] &&
+             [ -f .build/native/unkernel/vendor/.llvm-toolchain-sha256 ]; then
+            echo "toolchain=true" >> "$GITHUB_OUTPUT"
+          fi
+          if git -C .build/native/unkernel/vendor/src/linux-wasm-kernel rev-parse -q --verify kw-arm64-user >/dev/null 2>&1 &&
+             [ -f .build/native/unkernel/vendor/.linux-src-sha256 ]; then
+            echo "linux_src=true" >> "$GITHUB_OUTPUT"
+          fi
+          rm -f .build/native/unkernel/vendor/downloads/*.part
+          if [ -d .build/native/unkernel/vendor/downloads ] &&
+             [ -n "$(ls -A .build/native/unkernel/vendor/downloads 2>/dev/null)" ]; then
+            echo "downloads=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Save unkernel toolchain cache
-        if: always() && steps.runtime.outputs.cache-hit != 'true' && steps.unkernel-toolchain.outputs.cache-hit != 'true' && steps.toolchain-ready.outputs.ready == 'true'
+        if: always() && steps.unkernel-wasm.outputs.cache-hit != 'true' && steps.unkernel-toolchain.outputs.cache-hit != 'true' && steps.unkernel-toolchain.outputs.cache-primary-key != '' && steps.unkernel-ready.outputs.toolchain == 'true'
         uses: actions/cache/save@v4
         with:
           path: |
             .build/native/unkernel/vendor/build/lld22/bin/lld
             .build/native/unkernel/vendor/toolchain/bin
+            .build/native/unkernel/vendor/.llvm-toolchain-sha256
           key: ${{ steps.unkernel-toolchain.outputs.cache-primary-key }}
       - name: Save unkernel downloads cache
-        if: steps.runtime.outputs.cache-hit != 'true' && steps.unkernel-downloads.outputs.cache-hit != 'true'
+        if: always() && steps.unkernel-wasm.outputs.cache-hit != 'true' && steps.unkernel-downloads.outputs.cache-hit != 'true' && steps.unkernel-downloads.outputs.cache-primary-key != '' && steps.unkernel-ready.outputs.downloads == 'true'
         uses: actions/cache/save@v4
         with:
-          path: |
-            .build/native/unkernel/vendor/downloads
-            .build/native/arch.tar.zst
-            .build/native/erofs-bin
+          path: .build/native/unkernel/vendor/downloads
           key: ${{ steps.unkernel-downloads.outputs.cache-primary-key }}
-      - name: Save unkernel kernel cache
-        if: steps.runtime.outputs.cache-hit != 'true' && steps.unkernel-kernel.outputs.cache-hit != 'true'
+      - name: Save unkernel Linux source cache
+        if: always() && steps.unkernel-wasm.outputs.cache-hit != 'true' && steps.unkernel-linux-src.outputs.cache-hit != 'true' && steps.unkernel-linux-src.outputs.cache-primary-key != '' && steps.unkernel-ready.outputs.linux_src == 'true'
         uses: actions/cache/save@v4
         with:
           path: |
             .build/native/unkernel/vendor/src/linux-wasm-kernel
-            .build/native/unkernel/vendor/.linux-patches-sha256
-            .build/native/unkernel/vendor/build/kernel
-            .build/native/unkernel/vendor/build/kernel-smp
-          key: ${{ steps.unkernel-kernel.outputs.cache-primary-key }}
-      - name: Check and verify complete release
-        run: npm run quality
-      - name: Cache verified runtime artifacts
-        if: steps.runtime.outputs.cache-hit != 'true'
+            .build/native/unkernel/vendor/.linux-src-sha256
+          key: ${{ steps.unkernel-linux-src.outputs.cache-primary-key }}
+      - name: Save unkernel kernel build cache
+        if: steps.unkernel-wasm.outputs.cache-hit != 'true' && steps.unkernel-kernel-out.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
-          path: artifacts/native
-          key: ${{ steps.runtime.outputs.cache-primary-key }}
+          path: |
+            .build/native/unkernel/vendor/build/kernel
+            .build/native/unkernel/vendor/build/kernel-smp
+            .build/native/unkernel/vendor/.fake-llvm-sha256
+          key: ${{ steps.unkernel-kernel-out.outputs.cache-primary-key }}
+      - name: Save unkernel Zig cache
+        if: steps.unkernel-wasm.outputs.cache-hit != 'true' && steps.unkernel-zig.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .build/native/zig-global-cache
+            .build/native/unkernel/.zig-cache
+          key: ${{ steps.unkernel-zig.outputs.cache-primary-key }}
+      - name: Save Arch assets cache
+        if: steps.arch-erofs.outputs.cache-hit != 'true' && steps.arch-assets.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .build/native/arch.tar.zst
+            .build/native/erofs-bin
+            .build/native/pacman-cache
+          key: ${{ steps.arch-assets.outputs.cache-primary-key }}
+      - name: Check and verify complete release
+        run: npm run quality
+      - name: Cache verified unkernel.wasm
+        if: steps.unkernel-wasm.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .build/native/kernel.wasm
+            .build/native/kernel.commit
+          key: ${{ steps.unkernel-wasm.outputs.cache-primary-key }}
+      - name: Cache verified arch.erofs
+        if: steps.arch-erofs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .build/native/arch.erofs
+            .build/native/arch.erofs.key
+          key: ${{ steps.arch-erofs.outputs.cache-primary-key }}
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
