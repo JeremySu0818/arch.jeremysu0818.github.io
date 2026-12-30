@@ -1,17 +1,180 @@
-# Arch Linux 瀏覽器終端機
+<!-- markdownlint-disable MD001 MD013 MD026 MD033 MD036 MD041 -->
 
-在本機瀏覽器的 Worker 中啟動原生 arm64 + x86-64 雙前端 Wasm Linux 核心，透過全視窗終端機直接操作位於 `/` 的 Arch 官方 x86-64 使用者空間。第一次在「設定」建立磁碟，按「啟動」。登入的 shell 以 root 執行，輸入 `exit` 會同步資料並關機。
+<div align="center">
 
-## 執行架構
+<img src="public/icons/arch-192.png" alt="Arch Linux logo" width="128" />
 
-- 核心由 [JeremySu0818/unkernel](https://github.com/JeremySu0818/unkernel/tree/5a40faec77e2d5b257aa137135bf781d276212d1)（`x86-exp-perf` 分支，`5a40fae`）建置統一的 arm64 + x86-64 Wasm Linux 核心（`CONFIG_WASM_X86`），在 `exec` 時依 ELF `e_machine` 原生選擇 arm64 或 x86-64 `kwemu` 前端，並以單層 x86-64 → Wasm SIMD JIT（x86-64-v3、AES-NI、SHA-NI、PCLMULQDQ、F16C、80-bit x87）執行。Arch bootstrap 直接解壓於根目錄 `/`，無須 QEMU、Box64、binfmt_misc 或 chroot。
-- 支援 SMP 多核心（預設自動 2–4 核，可於設定切換），動態連結器與套件來自 Arch 官方 bootstrap。瀏覽器須啟用 WebAssembly JSPI、SIMD、SharedArrayBuffer 與 OPFS。
-- 映像採唯讀 EROFS（`-zlzma,level=109,dictsize=4194304 -C1048576 -Eall-fragments`），預設完整預裝 34 個開發與系統套件（`base`、`base-devel`、`gcc`、`cmake`、`ninja`、`gdb`、`strace`、`python`、`python-pip`、`uv`、`nodejs`、`npm`、`git`、`openssh`、`curl`、`wget`、`tmux`、`ripgrep`、`fd`、`shellcheck` 等）。下載串流通過 SHA-256 驗證後寫入 OPFS。Worker 優先以 `createSyncAccessHandle({ mode: 'read-only' })` 讀取根映像、以 `SyncAccessHandle` 存取 `kwdata` ext4 可寫 overlay，並以微批次 Transferable `ArrayBuffer` 傳遞終端機輸出。終端機、核心與下載完成的映像支援離線重啟。
-- 設定中的 Wisp 代理提供對外 TCP/UDP。留空即停用網路。HTTPS 憑證由 guest 的 TLS 用戶端驗證。GitHub Pages 僅提供靜態檔案。
+# Arch Linux
 
-## 建置與驗收
+### Full Arch Linux terminal—right in your browser.
 
-Linux x86-64、Node.js 24、clang（>= 21，含 WebAssembly 目標）、lld、llvm、cmake、ninja、gcc、make、flex、bison、bc、m4、patch、perl、git、Zig 0.16（若系統缺少會由 `scripts/build-engine.sh` 自動下載）、GNU tar、curl、fakeroot、zstd、gpg、e2fsprogs（mke2fs、e2fsck）、支援 zstd 的 mkfs.erofs（若系統缺少會從固定原始碼自動建置）和 Python 3。使用支援 WebAssembly JSPI、OPFS、Web Locks 與 Service Worker 的瀏覽器，以 HTTPS 或 localhost 開啟。
+Open the site, click **Boot**, and start working in a full-screen Arch Linux environment as `root`. No installs, no virtual machine setup, and no remote server required—everything lives in your browser and keeps working offline after the first visit.
+
+[![Live Site](https://img.shields.io/badge/Live%20Site-arch.jeremytw.qzz.io-1793D1?logo=archlinux&logoColor=white)](https://arch.jeremytw.qzz.io)
+[![Powered by unkernel](https://img.shields.io/badge/Powered%20by-unkernel-555555)](https://github.com/pithings/unkernel)
+[![Languages](https://img.shields.io/badge/Languages-20-2EA44F)](#controls)
+[![Offline Ready](https://img.shields.io/badge/Offline-Ready-007ACC)](#getting-started)
+[![License: GPL-2.0-or-later](https://img.shields.io/badge/License-GPL--2.0--or--later-blue.svg)](LICENSE)
+
+**Zero setup · Offline ready · Persistent local disks · Touch friendly · 20 languages**
+
+<p align="center">
+  <b>Translations:</b>
+  <a href="https://github.com/JeremySu0818/arch.jeremysu0818.github.io#readme">English</a> |
+  <a href="https://github.com/JeremySu0818/arch.jeremysu0818.github.io/blob/main/docs/readme/zh-Hant.md">繁體中文</a> |
+  <a href="https://github.com/JeremySu0818/arch.jeremysu0818.github.io/blob/main/docs/readme/zh-Hans.md">简体中文</a> |
+  <a href="https://github.com/JeremySu0818/arch.jeremysu0818.github.io/blob/main/docs/readme/ja.md">日本語</a> |
+  <a href="https://github.com/JeremySu0818/arch.jeremysu0818.github.io/blob/main/docs/readme/ko.md">한국어</a> |
+  <a href="https://github.com/JeremySu0818/arch.jeremysu0818.github.io/blob/main/docs/readme/de.md">Deutsch</a> |
+  <a href="https://github.com/JeremySu0818/arch.jeremysu0818.github.io/blob/main/docs/readme/fr.md">Français</a> |
+  <a href="https://github.com/JeremySu0818/arch.jeremysu0818.github.io/blob/main/docs/readme/es.md">Español</a> |
+  <a href="https://github.com/JeremySu0818/arch.jeremysu0818.github.io/blob/main/docs/readme/pt-br.md">Português (Brasil)</a> |
+  <a href="https://github.com/JeremySu0818/arch.jeremysu0818.github.io/blob/main/docs/readme/ru.md">Русский</a> |
+  <a href="https://github.com/JeremySu0818/arch.jeremysu0818.github.io/blob/main/docs/readme/it.md">Italiano</a> |
+  <a href="https://github.com/JeremySu0818/arch.jeremysu0818.github.io/blob/main/docs/readme/nl.md">Nederlands</a> |
+  <a href="https://github.com/JeremySu0818/arch.jeremysu0818.github.io/blob/main/docs/readme/pl.md">Polski</a> |
+  <a href="https://github.com/JeremySu0818/arch.jeremysu0818.github.io/blob/main/docs/readme/tr.md">Türkçe</a> |
+  <a href="https://github.com/JeremySu0818/arch.jeremysu0818.github.io/blob/main/docs/readme/vi.md">Tiếng Việt</a> |
+  <a href="https://github.com/JeremySu0818/arch.jeremysu0818.github.io/blob/main/docs/readme/id.md">Bahasa Indonesia</a> |
+  <a href="https://github.com/JeremySu0818/arch.jeremysu0818.github.io/blob/main/docs/readme/hu.md">Magyar</a> |
+  <a href="https://github.com/JeremySu0818/arch.jeremysu0818.github.io/blob/main/docs/readme/cs.md">Čeština</a> |
+  <a href="https://github.com/JeremySu0818/arch.jeremysu0818.github.io/blob/main/docs/readme/hi.md">हिन्दी</a> |
+  <a href="https://github.com/JeremySu0818/arch.jeremysu0818.github.io/blob/main/docs/readme/ar.md">العربية</a>
+</p>
+
+</div>
+
+---
+
+## Highlights
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+<h3>One-click startup</h3>
+
+Click **Boot** and a local disk named **Arch Linux** is created automatically on your first visit—straight into a `root` shell.
+
+</td>
+<td width="50%" valign="top">
+
+<h3>Offline ready</h3>
+
+Once downloaded, the system files stay cached in your browser so you can reboot anytime, even without an internet connection.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+<h3>Local disk management</h3>
+
+Create multiple disks, resize them as needed, export `.raw` backups, or import saved disks back into your browser.
+
+</td>
+<td width="50%" valign="top">
+
+<h3>Built for desktop &amp; mobile</h3>
+
+Full keyboard shortcuts, right-click menu, search, and zoom on desktop—plus a swipeable special-key bar on touch screens.
+
+</td>
+</tr>
+</table>
+
+---
+
+## Getting Started
+
+1. Open [arch.jeremytw.qzz.io](https://arch.jeremytw.qzz.io) in a modern browser.
+2. Click **Boot**. On your first visit, a local disk named **Arch Linux** is created automatically and the system files are downloaded once.
+3. You are logged in as `root` in a full-screen terminal.
+4. When you are done, type `exit` in the terminal or click **Power Off** to save your changes and shut down cleanly.
+
+> [!TIP]
+> After the first download, the site works offline and can also be installed as a standalone app from **Settings → Install App** (when supported by your browser).
+
+---
+
+## Controls
+
+The top bar provides the main session controls:
+
+- **Boot** — Start the selected disk (`Ctrl+Shift+B`).
+- **Power Off** — Gracefully stop the running session.
+- **Settings** — Open runtime and disk settings (`Ctrl+Shift+S`).
+- **Fullscreen** — Toggle fullscreen mode.
+- **Language** — Switch the interface language (20 languages supported).
+
+---
+
+## Settings
+
+Stop the session before changing settings or managing disks.
+
+### Runtime Environment
+
+- **Local Disk** — Choose which saved disk to boot.
+- **CPU Cores** — Select `Auto (2–4 cores)`, `1`, `2`, or `4` cores.
+- **Memory** — Choose between `512 MiB` and `4096 MiB` (default `1024 MiB`).
+- **Wisp Proxy** — Leave blank to use the default network relay, or enter your own `wss://` proxy URL.
+
+### Disk Management
+
+- **Create Disk** — Create a new local disk with a custom name.
+- **Import Disk** — Restore a previously saved `.raw`, `.img`, or `.gz` disk image.
+- **Export Disk** — Download a backup of the selected disk.
+- **Resize Disk** — Expand the size of the selected disk.
+- **Delete Disk** — Permanently remove the selected disk.
+- **Request Persistent Storage** — Ask the browser to avoid automatically clearing your saved disks.
+- **Install App** — Shown when your browser supports installing the site as a standalone app.
+
+---
+
+## Terminal Shortcuts & Mouse Actions
+
+| Action | Shortcut |
+| --- | --- |
+| Boot | `Ctrl+Shift+B` |
+| Open / Close Settings | `Ctrl+Shift+S` |
+| Copy | `Ctrl+Shift+C` or `Ctrl+Insert` |
+| Paste | `Ctrl+Shift+V` or `Shift+Insert` |
+| Select All | `Ctrl+Shift+A` |
+| Search Output | `Ctrl+Shift+F` |
+| Font Size Up / Down / Reset | `Ctrl+Shift++` / `Ctrl+Shift+-` / `Ctrl+Shift+0` |
+| Scroll to Top / Bottom | `Shift+Home` / `Shift+End` |
+
+- **Right-click** to open the terminal menu (Copy, Paste, Select All, Search, Clear Screen). Hold `Shift` while right-clicking if an app inside the terminal captures the mouse.
+- **Middle-click** to paste.
+- **`Ctrl`/`Cmd` + click** a URL to open it in a new tab.
+
+---
+
+## Mobile & Touch Controls
+
+On touch screens, an extra key bar appears below the terminal:
+
+- Tap **CTRL** or **ALT** to apply it to the next key; **long-press** to lock it on.
+- **Long-press** arrow or paging keys to repeat them.
+- **Swipe up** on keys with a corner hint: `ESC` (`~`), `/` (`\`), `-` (`|`), `PGUP` (**Paste**), and `PGDN` (toggle keyboard).
+- **Swipe left or right** on the key bar to switch to the text input bar for typing or pasting text. Tap **KEYS** (or press `Esc`) to return.
+
+---
+
+## Good to Know
+
+- To update installed Arch packages, run `pacman -Syu` inside the terminal.
+- An exported disk should be paired with the same base system version when imported back.
+
+> [!IMPORTANT]
+> All disks are stored locally in your browser. **Clearing site data will delete them**—use **Export Disk** in **Settings** to keep regular backups.
+
+---
+
+## Building Locally
+
+Requires Linux x86-64, Node.js 24, and a local build toolchain (see `scripts/build-engine.sh`).
 
 ```sh
 npm ci
@@ -20,14 +183,8 @@ npm run quality
 npm run dev
 ```
 
-建置腳本會檢查固定核心與 Arch bootstrap 的 SHA-256。完整發布目錄為 `dist/`。
+---
 
-## 網路與資料
+## License
 
-可自行部署外部 Wisp 代理服務，並透過反向代理（Caddy / Nginx）將 `你的代理網域` 轉發至代理服務位址（需支援 WebSocket），接著在「設定」輸入 `wss://你的代理網域/`。需要更新整個 Arch 系統時使用 `pacman -Syu`。
-
-清除網站資料會刪除 OPFS 磁碟。可以在關機後匯出 kwdata 資料磁碟，還原時搭配相同的根映像。舊版完整 PC 的 raw 根磁碟與此 overlay 格式不同。
-
-## 授權
-
-本專案採 GPL-2.0-or-later。核心、SDK、BusyBox 和發行版套件各依上游授權。固定來源、版本和摘要見建置腳本與 npm lockfile。
+Licensed under **GPL-2.0-or-later**. Upstream components remain under their respective licenses.
