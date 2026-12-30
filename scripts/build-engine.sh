@@ -23,12 +23,12 @@ fetch() {
 }
 
 UNKERNEL_REPO="${UNKERNEL_REPO:-https://github.com/pithings/unkernel.git}"
-UNKERNEL_BRANCH="${UNKERNEL_BRANCH:-x86-exp}"
-UNKERNEL_COMMIT="${UNKERNEL_COMMIT:-}"
+UNKERNEL_BRANCH="${UNKERNEL_BRANCH:-main}"
+UNKERNEL_COMMIT="${UNKERNEL_COMMIT:-a07e87088acc52f243636ab91b1f9b223d17c232}"
 ZIG_VERSION=0.16.0
 ZIG_SHA256_x86_64=70e49664a74374b48b51e6f3fdfbf437f6395d42509050588bd49abe52ba3d00
-ARCH_BOOTSTRAP_URL=https://archive.archlinux.org/iso/2026.11.01/archlinux-bootstrap-2026.11.01-x86_64.tar.zst
-ARCH_BOOTSTRAP_SHA256=655bc99849b80859173fa39338a6c910185e952173f6a1a61526cfa34ab8339c
+ARCH_BOOTSTRAP_URL=https://archive.archlinux.org/iso/2026.12.01/archlinux-bootstrap-2026.12.01-x86_64.tar.zst
+ARCH_BOOTSTRAP_SHA256=9aae9261f3cbbbec396f73ca0173834f0f451e33679ad753f1a80a0dec7eeb0c
 EROFS_UTILS_URL=https://git.kernel.org/pub/scm/linux/kernel/git/xiang/erofs-utils.git/snapshot/erofs-utils-1.9.4.tar.gz
 EROFS_UTILS_SHA256=7d135aa2550326a5acf20f53c518aea5a8900015ce50700044e40f818c31dd80
 
