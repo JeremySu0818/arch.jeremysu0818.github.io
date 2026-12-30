@@ -89,6 +89,7 @@ jobs:
         uses: mlugg/setup-zig@v2
         with:
           version: ${{ steps.keys.outputs.zig_version }}
+          use-cache: false
       - name: Checkout unkernel and compute upstream cache keys
         if: steps.unkernel-wasm.outputs.cache-hit != 'true'
         id: unkernel-keys
@@ -162,6 +163,7 @@ jobs:
         env:
           UNKERNEL_COMMIT: ${{ steps.keys.outputs.unkernel_commit }}
           ZIG_GLOBAL_CACHE_DIR: ${{ github.workspace }}/.build/native/zig-global-cache
+          ZIG_LOCAL_CACHE_DIR: ${{ github.workspace }}/.build/native/unkernel/.zig-cache
         run: scripts/build-engine.sh
       - name: Check unkernel cache readiness
         if: always() && steps.unkernel-wasm.outputs.cache-hit != 'true'
