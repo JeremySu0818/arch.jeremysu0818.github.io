@@ -16,7 +16,10 @@ trap 'action=poweroff; shutdown' USR1 TERM
 trap 'action=reboot; shutdown' USR2
 export TERM=xterm-256color COLORTERM=truecolor HOME=/root USER=root LOGNAME=root LANG=C.UTF-8
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/bin
+shell=/usr/bin/zsh
+[ -x "$shell" ] || shell=/bin/bash
+export SHELL="$shell"
 cd /root 2>/dev/null || cd /
-/run/kw-lower/bin/setsid -c /bin/bash --login -i </dev/hvc0 >/dev/hvc0 2>&1 &
+/run/kw-lower/bin/setsid -c "$shell" --login -i </dev/hvc0 >/dev/hvc0 2>&1 &
 wait "$!"
 shutdown

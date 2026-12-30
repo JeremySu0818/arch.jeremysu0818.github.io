@@ -6,7 +6,7 @@ work=$2
 root=$work/root
 ARCH_REPO_DATE="${ARCH_REPO_DATE:-2026/12/03}"
 PACKAGES=(
-    base base-devel bash-completion ca-certificates curl wget nano less
+    base base-devel bash-completion zsh ca-certificates curl wget nano less
     fastfetch git openssh rsync unzip zip jq python python-pip uv
     gcc binutils make pkgconf cmake ninja gdb strace nodejs npm
     tmux ripgrep fd tree htop lsof shellcheck
@@ -97,11 +97,31 @@ chroot "$root" /usr/bin/env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/bin
     /usr/bin/pacman --cachedir /.pkgcache -Sy --noconfirm archlinux-keyring
 chroot "$root" /usr/bin/env -i PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8 \
     /usr/bin/pacman --cachedir /.pkgcache -Syu --noconfirm --needed "${PACKAGES[@]}"
+chroot "$root" /usr/bin/usermod -s /usr/bin/zsh root
 chroot "$root" /usr/bin/ldconfig
 chroot "$root" /usr/bin/pacman -Q "${PACKAGES[@]}" >/dev/null
 
 unmount_chroot
 rmdir "$root/.pkgcache" 2>/dev/null || true
+
+rm -rf "$root/root/.oh-my-zsh"
+mkdir -p "$root/root/.oh-my-zsh"
+tar -xzf "$cache/oh-my-zsh.tar.gz" --no-same-owner --strip-components=1 -C "$root/root/.oh-my-zsh"
+chown -R 0:0 "$root/root/.oh-my-zsh"
+chmod -R go-w "$root/root/.oh-my-zsh"
+python3 - "$root/root/.oh-my-zsh/templates/zshrc.zsh-template" "$root/root/.zshrc" <<'PY'
+import sys
+src, dst = sys.argv[1], sys.argv[2]
+text = open(src, 'r', encoding='utf-8').read()
+old = "# zstyle ':omz:update' mode disabled"
+new = "zstyle ':omz:update' mode disabled"
+if old not in text:
+    raise ValueError(f"Expected line not found in {src}: {old}")
+text = text.replace(old, new, 1)
+open(dst, 'w', encoding='utf-8').write(text)
+PY
+chown 0:0 "$root/root/.zshrc"
+chmod 644 "$root/root/.zshrc"
 
 python3 - "$root/etc/pacman.conf" <<'PY'
 import re, sys
@@ -118,7 +138,7 @@ EOF
 
 install -m755 guest/kw-init "$root/usr/local/sbin/"
 echo arch > "$root/usr/lib/kw-distro"
-image_id=arch-$({ sha256sum "$cache/arch.tar.zst" guest/kw-init guest/build-image.sh; printf '%s\n%s\n' "$ARCH_REPO_DATE" "${PACKAGES[*]}"; } | sha256sum | cut -c1-32)
+image_id=arch-$({ sha256sum "$cache/arch.tar.zst" "$cache/oh-my-zsh.tar.gz" guest/kw-init guest/build-image.sh; printf '%s\n%s\n' "$ARCH_REPO_DATE" "${PACKAGES[*]}"; } | sha256sum | cut -c1-32)
 echo "$image_id" > "$root/usr/lib/kw-image"
 echo arch-browser > "$root/etc/hostname"
 cat > "$root/etc/resolv.conf" <<'EOF'

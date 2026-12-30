@@ -31,6 +31,9 @@ ARCH_BOOTSTRAP_URL=https://archive.archlinux.org/iso/2026.12.01/archlinux-bootst
 ARCH_BOOTSTRAP_SHA256=9aae9261f3cbbbec396f73ca0173834f0f451e33679ad753f1a80a0dec7eeb0c
 EROFS_UTILS_URL=https://git.kernel.org/pub/scm/linux/kernel/git/xiang/erofs-utils.git/snapshot/erofs-utils-1.9.4.tar.gz
 EROFS_UTILS_SHA256=7d135aa2550326a5acf20f53c518aea5a8900015ce50700044e40f818c31dd80
+OMZ_COMMIT=fb8eb6ccb610ea99351a3c8bb76d147f2571fd02
+OMZ_URL=https://github.com/ohmyzsh/ohmyzsh/archive/${OMZ_COMMIT}.tar.gz
+OMZ_SHA256=fff1796bac9b0705a68206469704e9af32053dd18b765c300f2c00749d51354f
 
 resolve_zig() {
     if [ -n "${ZIG:-}" ] && [ -x "$ZIG" ] && [[ "$("$ZIG" version 2>/dev/null || true)" == 0.16.* ]]; then
@@ -103,12 +106,12 @@ compute_unkernel_build_key() {
 }
 
 compute_arch_assets_key() {
-    printf 'arch=%s\nerofs=%s\n' "$ARCH_BOOTSTRAP_SHA256" "$EROFS_UTILS_SHA256" | sha256sum | cut -c1-16
+    printf 'arch=%s\nerofs=%s\nomz=%s\n' "$ARCH_BOOTSTRAP_SHA256" "$EROFS_UTILS_SHA256" "$OMZ_SHA256" | sha256sum | cut -c1-16
 }
 
 compute_arch_image_key() {
     {
-        printf 'arch=%s\nerofs=%s\n' "$ARCH_BOOTSTRAP_SHA256" "$EROFS_UTILS_SHA256"
+        printf 'arch=%s\nerofs=%s\nomz=%s\n' "$ARCH_BOOTSTRAP_SHA256" "$EROFS_UTILS_SHA256" "$OMZ_SHA256"
         sed -n '/^build_arch_erofs()/,/^}/p' "$PWD/scripts/build-engine.sh"
         hash_paths "$PWD" guest
     } | sha256sum | cut -c1-16
@@ -319,6 +322,7 @@ build_arch_erofs() {
         return 0
     fi
     fetch "$ARCH_BOOTSTRAP_URL" arch.tar.zst "$ARCH_BOOTSTRAP_SHA256"
+    fetch "$OMZ_URL" oh-my-zsh.tar.gz "$OMZ_SHA256"
     ensure_mkfs_erofs
 
     local img_build tmpgpg fp

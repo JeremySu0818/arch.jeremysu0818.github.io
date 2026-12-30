@@ -55,6 +55,7 @@ jobs:
         with:
           path: |
             .build/native/arch.tar.zst
+            .build/native/oh-my-zsh.tar.gz
             .build/native/erofs-bin
             .build/native/pacman-cache
           key: arch-assets-v2-${{ runner.os }}-${{ steps.keys.outputs.arch_assets_key }}
@@ -229,6 +230,7 @@ jobs:
         with:
           path: |
             .build/native/arch.tar.zst
+            .build/native/oh-my-zsh.tar.gz
             .build/native/erofs-bin
             .build/native/pacman-cache
           key: ${{ steps.arch-assets.outputs.cache-primary-key }}
